@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fleet Management — dcjHolding Group</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body { background: #0d1117; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: #161b22; }
+  ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+  @keyframes pulse-badge { 0%,100%{opacity:1} 50%{opacity:.6} }
+  @keyframes pulse-num   { 0%,100%{opacity:1} 50%{opacity:.55} }
+  @keyframes spin        { to { transform: rotate(360deg); } }
+  @keyframes fadeIn      { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideIn     { from{opacity:0;transform:translateX(-12px)} to{opacity:1;transform:translateX(0)} }
+  .animate-in { animation: fadeIn 0.3s ease forwards; }
+  input:focus  { outline: none !important; border-color: #58a6ff !important; box-shadow: 0 0 0 3px rgba(88,166,255,.18) !important; }
+  select:focus { outline: none !important; border-color: #58a6ff !important; }
+  button:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useMemo, useCallback, useRef, useEffect } = React;
+
+// ═══════════════════════════════════════════════════════════════
+// DESIGN TOKENS
+// ═══════════════════════════════════════════════════════════════
+const C = {
+  bg: "#0d1117", surface: "#161b22", surfaceEl: "#1c2129",
+  border: "#30363d", borderSub: "#21262d",
+  text: "#e6edf3", textMuted: "#8b949e", textDim: "#484f58",
+  blue: "#58a6ff", accent: "#1f6feb",
+  green: "#3fb950", yellow: "#e3b341", red: "#f85149", purple: "#8b5cf6",
+  valid:    { bg:"#0d2a1f", border:"#1a7f4b", text:"#3fb950", badge:"#238636" },
+  warning:  { bg:"#2d1f00", border:"#9e6a03", text:"#e3b341", badge:"#9e6a03" },
+  expired:  { bg:"#2d0f0f", border:"#b61919", text:"#f85149", badge:"#da3633" },
+  critical: { bg:"#1e0810", border:"#8957e5", text:"#ff7b72", badge:"#6e40c9" },
+};
+
+// ═══════════════════════════════════════════════════════════════
+// TRANSLATIONS
+// ═══════════════════════════════════════════════════════════════
+const i18n = {
+  de: { appName:"Fuhrparkverwaltung", company:"dcjHolding GmbH", login:"Anmelden", logout:"Abmelden", username:"Benutzername", password:"Passwort", welcome:"Willkommen",
+    nav:{ dashboard:"Dashboard", vehicles:"Fahrzeuge", employees:"Mitarbeiter", tuv:"TÜV / HU", service:"Wartung", expenses:"Ausgaben", reports:"Berichte", gps:"GPS Tracking", profile:"Profil" },
+    dashboard:{ title:"Flotten-Übersicht", totalVehicles:"Fahrzeuge gesamt", activeVehicles:"Aktiv", inService:"In Wartung", expiringSoon:"Bald ablaufend", expired:"Abgelaufen", totalEmployees:"Mitarbeiter", fleetHealth:"Flottengesundheit" },
+    vehicles:{ title:"Fahrzeugverwaltung", add:"Fahrzeug hinzufügen", edit:"Fahrzeug bearbeiten", plate:"Kennzeichen", make:"Marke", model:"Modell", year:"Baujahr", mileage:"KM-Stand", status:"Status", driver:"Fahrer", search:"Fahrzeug suchen...", active:"Aktiv", inService:"In Wartung", outOfService:"Außer Betrieb", decommissioned:"Stillgelegt", tuv:"TÜV bis", insurance:"Vers. bis", purchaseDate:"Kaufdatum", purchasePrice:"Kaufpreis" },
+    actions:{ save:"Speichern", cancel:"Abbrechen", close:"Schließen", export:"Exportieren" },
+    noData:"Keine Daten", loading:"Wird geladen..." },
+  en: { appName:"Fleet Management", company:"dcjHolding GmbH", login:"Sign In", logout:"Sign Out", username:"Username", password:"Password", welcome:"Welcome",
+    nav:{ dashboard:"Dashboard", vehicles:"Vehicles", employees:"Employees", tuv:"TÜV / MOT", service:"Maintenance", expenses:"Expenses", reports:"Reports", gps:"GPS Tracking", profile:"Profile" },
+    dashboard:{ title:"Fleet Overview", totalVehicles:"Total Vehicles", activeVehicles:"Active", inService:"In Service", expiringSoon:"Expiring Soon", expired:"Expired", totalEmployees:"Employees", fleetHealth:"Fleet Health" },
+    vehicles:{ title:"Vehicle Management", add:"Add Vehicle", edit:"Edit Vehicle", plate:"Plate", make:"Make", model:"Model", year:"Year", mileage:"Mileage (km)", status:"Status", driver:"Driver", search:"Search vehicles...", active:"Active", inService:"In Service", outOfService:"Out of Service", decommissioned:"Decommissioned", tuv:"TÜV Until", insurance:"Insurance Until", purchaseDate:"Purchase Date", purchasePrice:"Purchase Price" },
+    actions:{ save:"Save", cancel:"Cancel", close:"Close", export:"Export" },
+    noData:"No data available", loading:"Loading..." },
+  ar: { appName:"إدارة الأسطول", company:"dcjHolding GmbH", login:"تسجيل الدخول", logout:"تسجيل الخروج", username:"اسم المستخدم", password:"كلمة المرور", welcome:"مرحباً",
+    nav:{ dashboard:"لوحة القيادة", vehicles:"المركبات", employees:"الموظفون", tuv:"فحص TÜV", service:"الصيانة", expenses:"المصروفات", reports:"التقارير", gps:"تتبع GPS", profile:"الملف الشخصي" },
+    dashboard:{ title:"نظرة عامة على الأسطول", totalVehicles:"إجمالي المركبات", activeVehicles:"نشطة", inService:"في الصيانة", expiringSoon:"تنتهي قريباً", expired:"منتهية", totalEmployees:"الموظفون", fleetHealth:"صحة الأسطول" },
+    vehicles:{ title:"إدارة المركبات", add:"إضافة مركبة", edit:"تعديل المركبة", plate:"رقم اللوحة", make:"الصانع", model:"الطراز", year:"السنة", mileage:"عداد المسافة", status:"الحالة", driver:"السائق", search:"البحث...", active:"نشطة", inService:"في الصيانة", outOfService:"خارج الخدمة", decommissioned:"متوقفة", tuv:"TÜV حتى", insurance:"التأمين حتى", purchaseDate:"تاريخ الشراء", purchasePrice:"سعر الشراء" },
+    actions:{ save:"حفظ", cancel:"إلغاء", close:"إغلاق", export:"تصدير" },
+    noData:"لا توجد بيانات", loading:"جارٍ التحميل..." },
+};
+
+// ═══════════════════════════════════════════════════════════════
+// MOCK DATA
+// ═══════════════════════════════════════════════════════════════
+const today = new Date();
+const daysFromNow = n => new Date(today.getTime() + n * 86400000).toISOString().split("T")[0];
+
+const MOCK_VEHICLES = [
+  { id:"v1",  plate:"S-AT 1001", make:"Volkswagen", model:"Caddy",       year:2021, color:"Weiß",   vin:"WV1ZZZ...", mileage:48200,  status:"active",      driver:"Ali Hassan",     tuvExpiry:daysFromNow(180), insurance:daysFromNow(300), purchaseDate:"2021-05-10", purchasePrice:24500 },
+  { id:"v2",  plate:"S-AT 1002", make:"Mercedes",   model:"Sprinter",    year:2020, color:"Silber",  vin:"WDB906...", mileage:72400,  status:"active",      driver:"Ahmed Karim",    tuvExpiry:daysFromNow(45),  insurance:daysFromNow(200), purchaseDate:"2020-08-22", purchasePrice:38000 },
+  { id:"v3",  plate:"S-AT 1003", make:"Ford",       model:"Transit",     year:2019, color:"Blau",    vin:"WF0XXX...", mileage:95600,  status:"inService",   driver:"Omar Diab",      tuvExpiry:daysFromNow(22),  insurance:daysFromNow(150), purchaseDate:"2019-03-14", purchasePrice:29900 },
+  { id:"v4",  plate:"S-AT 1004", make:"VW",         model:"Transporter", year:2022, color:"Grau",    vin:"WV2ZZZ...", mileage:31000,  status:"active",      driver:"Youssef Nabil",  tuvExpiry:daysFromNow(8),   insurance:daysFromNow(400), purchaseDate:"2022-01-18", purchasePrice:32800 },
+  { id:"v5",  plate:"S-AT 1005", make:"Opel",       model:"Vivaro",      year:2018, color:"Rot",     vin:"W0L0AH...", mileage:118000, status:"outOfService",driver:"—",              tuvExpiry:daysFromNow(-12), insurance:daysFromNow(-30), purchaseDate:"2018-07-05", purchasePrice:21000 },
+  { id:"v6",  plate:"S-AT 1006", make:"Renault",    model:"Master",      year:2023, color:"Weiß",    vin:"VF1MA0...", mileage:12000,  status:"active",      driver:"Khaled Raza",    tuvExpiry:daysFromNow(365), insurance:daysFromNow(500), purchaseDate:"2023-04-02", purchasePrice:41200 },
+  { id:"v7",  plate:"S-AT 1007", make:"Fiat",       model:"Ducato",      year:2020, color:"Weiß",    vin:"ZFA250...", mileage:63000,  status:"active",      driver:"Tarek Mansour",  tuvExpiry:daysFromNow(15),  insurance:daysFromNow(180), purchaseDate:"2020-11-30", purchasePrice:27500 },
+  { id:"v8",  plate:"S-AT 1008", make:"Ford",       model:"Transit Cu.", year:2019, color:"Weiß",    vin:"WF0XXX...", mileage:89000,  status:"active",      driver:"Sara König",     tuvExpiry:daysFromNow(-45), insurance:daysFromNow(100), purchaseDate:"2019-06-10", purchasePrice:26000 },
+  { id:"v9",  plate:"S-AT 1009", make:"VW",         model:"Crafter",     year:2018, color:"Silber",  vin:"WV2ZZZ...", mileage:145000, status:"inService",   driver:"Hassan Bekr",    tuvExpiry:daysFromNow(-100),insurance:daysFromNow(60),  purchaseDate:"2018-02-20", purchasePrice:33000 },
+  { id:"v10", plate:"S-AT 1010", make:"Toyota",     model:"Proace",      year:2023, color:"Weiß",    vin:"SB1KS...",  mileage:21000,  status:"active",      driver:"Nadia Osman",    tuvExpiry:daysFromNow(200), insurance:daysFromNow(600), purchaseDate:"2023-09-15", purchasePrice:38500 },
+  { id:"v11", plate:"S-AT 1011", make:"Peugeot",    model:"Expert",      year:2020, color:"Grau",    vin:"VF3XB...",  mileage:77000,  status:"active",      driver:"Karim Saad",     tuvExpiry:daysFromNow(-55), insurance:daysFromNow(90),  purchaseDate:"2020-04-12", purchasePrice:28000 },
+  { id:"v12", plate:"S-AT 1012", make:"Citroën",    model:"Dispatch",    year:2021, color:"Weiß",    vin:"VF7XB...",  mileage:34000,  status:"active",      driver:"Layla Nour",     tuvExpiry:daysFromNow(90),  insurance:daysFromNow(250), purchaseDate:"2021-07-08", purchasePrice:29500 },
+];
+
+const MOCK_EMPLOYEES = [
+  { id:"e1", empId:"EMP-001", name:"Refaat Ibrahim",  role:"admin",     phone:"+49 711 111111", email:"refaat@dcj.de",   department:"IT",        assignedVehicle:null },
+  { id:"e2", empId:"EMP-002", name:"Ahmed Aladin",    role:"manager",   phone:"+49 711 222222", email:"ahmed@dcj.de",    department:"Management",assignedVehicle:null },
+  { id:"e3", empId:"EMP-003", name:"Ali Hassan",      role:"driver",    phone:"+49 711 333333", email:"ali@dcj.de",      department:"Field",     assignedVehicle:"S-AT 1001" },
+  { id:"e4", empId:"EMP-004", name:"Ahmed Karim",     role:"driver",    phone:"+49 711 444444", email:"akarim@dcj.de",   department:"Field",     assignedVehicle:"S-AT 1002" },
+  { id:"e5", empId:"EMP-005", name:"Omar Diab",       role:"driver",    phone:"+49 711 555555", email:"omar@dcj.de",     department:"Field",     assignedVehicle:"S-AT 1003" },
+  { id:"e6", empId:"EMP-006", name:"Sara König",      role:"dataEntry", phone:"+49 711 666666", email:"sara@dcj.de",     department:"Office",    assignedVehicle:null },
+  { id:"e7", empId:"EMP-007", name:"Youssef Nabil",   role:"driver",    phone:"+49 711 777777", email:"youssef@dcj.de",  department:"Field",     assignedVehicle:"S-AT 1004" },
+  { id:"e8", empId:"EMP-008", name:"Khaled Raza",     role:"driver",    phone:"+49 711 888888", email:"khaled@dcj.de",   department:"Field",     assignedVehicle:"S-AT 1006" },
+  { id:"e9", empId:"EMP-009", name:"Tarek Mansour",   role:"driver",    phone:"+49 711 999999", email:"tarek@dcj.de",    department:"Field",     assignedVehicle:"S-AT 1007" },
+];
+
+const MOCK_SERVICES = [
+  { id:"s1", vehicleId:"v1", plate:"S-AT 1001", type:"oilChange",       date:"2024-11-10", mileage:45000, cost:89.5,  center:"Auto Service Stuttgart", nextDue:"2025-05-10" },
+  { id:"s2", vehicleId:"v2", plate:"S-AT 1002", type:"tireReplacement", date:"2024-10-20", mileage:70000, cost:480,   center:"Reifen Müller",          nextDue:"2025-04-20" },
+  { id:"s3", vehicleId:"v3", plate:"S-AT 1003", type:"brakeService",    date:"2024-12-01", mileage:94000, cost:320,   center:"Ford Service Stuttgart",  nextDue:"2025-12-01" },
+  { id:"s4", vehicleId:"v4", plate:"S-AT 1004", type:"oilChange",       date:"2024-09-15", mileage:29000, cost:95,    center:"VW Partner Stuttgart",    nextDue:"2025-03-15" },
+  { id:"s5", vehicleId:"v5", plate:"S-AT 1005", type:"generalRepair",   date:"2024-08-20", mileage:115000,cost:650,   center:"Opel Service GmbH",       nextDue:null },
+];
+
+const MOCK_EXPENSES = [
+  { id:"ex1", vehicleId:"v1", plate:"S-AT 1001", category:"service",   amount:89.5,  date:"2024-11-10", description:"Ölwechsel" },
+  { id:"ex2", vehicleId:"v2", plate:"S-AT 1002", category:"fine",      amount:60,    date:"2024-11-25", description:"Parkverstoß Stuttgart" },
+  { id:"ex3", vehicleId:"v3", plate:"S-AT 1003", category:"fuel",      amount:145.3, date:"2024-12-03", description:"Tankfüllung Shell" },
+  { id:"ex4", vehicleId:"v4", plate:"S-AT 1004", category:"insurance", amount:1240,  date:"2024-10-01", description:"Jahresprämie HUK-COBURG" },
+  { id:"ex5", vehicleId:"v8", plate:"S-AT 1008", category:"service",   amount:320,   date:"2024-12-01", description:"Bremsservice" },
+  { id:"ex6", vehicleId:"v9", plate:"S-AT 1009", category:"fine",      amount:120,   date:"2024-11-18", description:"Geschwindigkeitsübertretung" },
+];
+
+const MOCK_GPS = [
+  { id:"v1",  plate:"S-AT 1001", speed:0,  status:"parked",  lastUpdate:"2 min",   location:"Stuttgart Mitte" },
+  { id:"v2",  plate:"S-AT 1002", speed:67, status:"moving",  lastUpdate:"30 sec",  location:"A8 Richtung München" },
+  { id:"v4",  plate:"S-AT 1004", speed:0,  status:"parked",  lastUpdate:"5 min",   location:"Stuttgart Vaihingen" },
+  { id:"v6",  plate:"S-AT 1006", speed:45, status:"moving",  lastUpdate:"1 min",   location:"B14 Stuttgart" },
+  { id:"v7",  plate:"S-AT 1007", speed:0,  status:"idle",    lastUpdate:"8 min",   location:"Stuttgart Degerloch" },
+  { id:"v10", plate:"S-AT 1010", speed:72, status:"moving",  lastUpdate:"45 sec",  location:"A81 Richtung Singen" },
+];
+
+// ═══════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════
+const diffInDays = (a, b = new Date()) => Math.round((new Date(a) - b) / 86400000);
+
+const getTuvStatus = expiry => {
+  if (!expiry) return "unknown";
+  const d = diffInDays(expiry);
+  if (d > 30) return "valid";
+  if (d >= 0) return "warning";
+  if (Math.abs(d) > 90) return "critical";
+  return "expired";
+};
+
+const STATUS_CFG = {
+  valid:    { label:"Valid",    color:C.valid.text,    badge:C.valid.badge,    icon:"✓" },
+  warning:  { label:"Warning", color:C.warning.text,  badge:C.warning.badge,  icon:"⚡" },
+  expired:  { label:"Expired", color:C.expired.text,  badge:C.expired.badge,  icon:"✕" },
+  critical: { label:"Critical",color:C.critical.text, badge:C.critical.badge, icon:"⚠" },
+};
+
+const VEHICLE_STATUS_CFG = {
+  active:      { label:null, color:"#10b981", dot:"#10b981" },
+  inService:   { label:null, color:"#e3b341", dot:"#e3b341" },
+  outOfService:{ label:null, color:"#f85149", dot:"#f85149" },
+  decommissioned:{ label:null, color:"#484f58", dot:"#484f58" },
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SHARED UI COMPONENTS
+// ═══════════════════════════════════════════════════════════════
+const Badge = ({ status, label, pulsate }) => {
+  const cfg = STATUS_CFG[status];
+  if (!cfg) return null;
+  return (
+    <span style={{ display:"inline-flex", alignItems:"center", gap:4, padding:"3px 10px",
+      borderRadius:20, fontSize:11, fontWeight:700, background:cfg.badge, color:"#fff",
+      fontFamily:"'DM Mono', monospace", letterSpacing:0.3,
+      animation: pulsate ? "pulse-badge 2s infinite" : "none",
+      boxShadow: pulsate ? `0 0 10px ${cfg.color}66` : "none",
+    }}>
+      {cfg.icon} {(label || cfg.label).toUpperCase()}
+    </span>
+  );
+};
+
+const VehicleStatusDot = ({ status, t }) => {
+  const cfg = VEHICLE_STATUS_CFG[status] || VEHICLE_STATUS_CFG.active;
+  const labels = { active: t?.vehicles?.active, inService: t?.vehicles?.inService, outOfService: t?.vehicles?.outOfService, decommissioned: t?.vehicles?.decommissioned };
+  return (
+    <span style={{ display:"inline-flex", alignItems:"center", gap:5, fontSize:12, color: cfg.color, fontWeight:600 }}>
+      <span style={{ width:7, height:7, borderRadius:"50%", background:cfg.dot, display:"inline-block" }} />
+      {labels[status] || status}
+    </span>
+  );
+};
+
+const StatCard = ({ icon, label, value, sub, color="#3b82f6", animate }) => (
+  <div style={{ background:C.surface, borderRadius:12, padding:"18px 20px", border:`1px solid ${C.border}`, position:"relative", overflow:"hidden" }}>
+    <div style={{ position:"absolute", top:0, left:0, right:0, height:2, background:color, boxShadow: animate ? `0 0 10px ${color}` : "none" }} />
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:10 }}>
+      <span style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1.2, textTransform:"uppercase" }}>{label}</span>
+      <span style={{ fontSize:18, opacity:.7 }}>{icon}</span>
+    </div>
+    <div style={{ fontSize:32, fontWeight:800, color: animate ? color : C.text, fontFamily:"'DM Mono', monospace", animation: animate ? "pulse-num 2s infinite" : "none" }}>{value}</div>
+    {sub && <div style={{ fontSize:11, color:C.textMuted, marginTop:3 }}>{sub}</div>}
+  </div>
+);
+
+const Modal = ({ open, onClose, title, children, width=520, rtl }) => {
+  if (!open) return null;
+  return (
+    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.75)", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }} onClick={onClose}>
+      <div className="animate-in" style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:16, padding:28, width:"100%", maxWidth:width, maxHeight:"88vh", overflowY:"auto", boxShadow:"0 24px 80px rgba(0,0,0,.7)", direction: rtl ? "rtl" : "ltr" }} onClick={e=>e.stopPropagation()}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+          <h3 style={{ margin:0, fontSize:17, fontWeight:800, color:C.text }}>{title}</h3>
+          <button onClick={onClose} style={{ background:"none", border:"none", color:C.textMuted, fontSize:20, cursor:"pointer", lineHeight:1, padding:"2px 6px", borderRadius:4 }}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+const Field = ({ label, value, onChange, type="text", options, disabled, rtl }) => {
+  const base = { width:"100%", padding:"8px 11px", background: disabled ? C.bg : C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:8, color: disabled ? C.textMuted : C.text, fontSize:13, boxSizing:"border-box", cursor: disabled ? "not-allowed" : "auto", textAlign: rtl ? "right" : "left" };
+  return (
+    <div style={{ marginBottom:12 }}>
+      <label style={{ display:"block", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:4 }}>{label}</label>
+      {options
+        ? <select value={value} onChange={e=>onChange(e.target.value)} disabled={disabled} style={base}>{options.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>
+        : <input type={type} value={value} onChange={e=>onChange?.(e.target.value)} disabled={disabled} style={base} />
+      }
+    </div>
+  );
+};
+
+const Toggle = ({ label, sub, on, onChange }) => (
+  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"11px 0", borderBottom:`1px solid ${C.borderSub}` }}>
+    <div><div style={{ fontSize:13, fontWeight:600, color:C.text }}>{label}</div>{sub && <div style={{ fontSize:11, color:C.textMuted, marginTop:2 }}>{sub}</div>}</div>
+    <div onClick={()=>onChange(!on)} style={{ width:42, height:22, borderRadius:11, background: on ? C.accent : C.surfaceEl, border:`1px solid ${on ? C.accent : C.border}`, cursor:"pointer", position:"relative", transition:"background .2s", flexShrink:0 }}>
+      <div style={{ position:"absolute", top:3, left: on ? 21 : 3, width:16, height:16, borderRadius:"50%", background: on ? "#fff" : C.textDim, transition:"left .2s", boxShadow:"0 1px 3px rgba(0,0,0,.3)" }} />
+    </div>
+  </div>
+);
+
+// ═══════════════════════════════════════════════════════════════
+// LOGIN PAGE
+// ═══════════════════════════════════════════════════════════════
+const LoginPage = ({ onLogin, lang, setLang }) => {
+  const t = i18n[lang];
+  const [user, setUser] = useState("admin");
+  const [pass, setPass] = useState("admin123");
+  const [err, setErr]   = useState("");
+  const rtl = lang === "ar";
+
+  const doLogin = () => {
+    if (user==="admin"   && pass==="admin123") return onLogin({ name:"Refaat Ibrahim",  role:"admin" });
+    if (user==="manager" && pass==="manager")  return onLogin({ name:"Ahmed Aladin",    role:"manager" });
+    if (user==="driver"  && pass==="driver")   return onLogin({ name:"Ali Hassan",      role:"driver" });
+    setErr("Ungültige Anmeldedaten / Invalid credentials");
+  };
+
+  return (
+    <div style={{ minHeight:"100vh", background:`radial-gradient(ellipse at 30% 20%, #0f2a4a 0%, ${C.bg} 60%)`, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'DM Sans', sans-serif", direction: rtl?"rtl":"ltr" }}>
+      <div className="animate-in" style={{ background:"rgba(22,27,34,.95)", backdropFilter:"blur(16px)", border:`1px solid ${C.border}`, borderRadius:20, padding:"44px 40px", width:400, boxShadow:"0 32px 100px rgba(0,0,0,.6)" }}>
+        <div style={{ textAlign:"center", marginBottom:32 }}>
+          <div style={{ fontSize:48, marginBottom:10 }}>🚐</div>
+          <h1 style={{ color:C.text, fontSize:22, fontWeight:800, margin:0, letterSpacing:-0.5 }}>{t.appName}</h1>
+          <p style={{ color:C.textMuted, fontSize:12, marginTop:5 }}>{t.company} · Stuttgart, Germany</p>
+        </div>
+        <div style={{ display:"flex", justifyContent:"center", gap:6, marginBottom:24 }}>
+          {[["de","🇩🇪 DE"],["en","🇬🇧 EN"],["ar","🇸🇦 ع"]].map(([code,lbl])=>(
+            <button key={code} onClick={()=>setLang(code)} style={{ padding:"4px 14px", borderRadius:20, border:`1px solid ${lang===code ? C.blue : C.border}`, background: lang===code ? `${C.blue}22` : "transparent", color: lang===code ? C.blue : C.textMuted, cursor:"pointer", fontSize:12, fontWeight:600 }}>{lbl}</button>
+          ))}
+        </div>
+        <div style={{ marginBottom:14 }}>
+          <label style={{ display:"block", fontSize:11, fontWeight:700, color:C.textMuted, letterSpacing:0.8, textTransform:"uppercase", marginBottom:5 }}>{t.username}</label>
+          <input value={user} onChange={e=>setUser(e.target.value)} style={{ width:"100%", padding:"10px 13px", background:"rgba(255,255,255,.05)", border:`1px solid ${C.border}`, borderRadius:9, color:C.text, fontSize:14, boxSizing:"border-box" }} />
+        </div>
+        <div style={{ marginBottom:20 }}>
+          <label style={{ display:"block", fontSize:11, fontWeight:700, color:C.textMuted, letterSpacing:0.8, textTransform:"uppercase", marginBottom:5 }}>{t.password}</label>
+          <input type="password" value={pass} onChange={e=>setPass(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doLogin()} style={{ width:"100%", padding:"10px 13px", background:"rgba(255,255,255,.05)", border:`1px solid ${C.border}`, borderRadius:9, color:C.text, fontSize:14, boxSizing:"border-box" }} />
+        </div>
+        {err && <div style={{ background:"#1f0808", border:`1px solid ${C.red}55`, color:C.red, borderRadius:8, padding:"8px 12px", fontSize:12, marginBottom:16, textAlign:"center" }}>⚠ {err}</div>}
+        <button onClick={doLogin} style={{ width:"100%", padding:"12px", background:C.accent, color:"#fff", border:"none", borderRadius:10, fontSize:15, fontWeight:700, cursor:"pointer", letterSpacing:0.2 }}>{t.login}</button>
+        <div style={{ marginTop:20, display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8 }}>
+          {[["admin","admin123","🔐 Admin"],["manager","manager","📊 Manager"],["driver","driver","🚗 Driver"]].map(([u,p,l])=>(
+            <button key={u} onClick={()=>{setUser(u);setPass(p);}} style={{ padding:"6px 8px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:7, color:C.textMuted, cursor:"pointer", fontSize:11, textAlign:"center" }}>{l}</button>
+          ))}
+        </div>
+        <p style={{ color:C.textDim, fontSize:10, textAlign:"center", marginTop:12 }}>Click a role card to auto-fill credentials</p>
+      </div>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// DASHBOARD PAGE
+// ═══════════════════════════════════════════════════════════════
+const Dashboard = ({ t, vehicles, services, expenses }) => {
+  const active    = vehicles.filter(v=>v.status==="active").length;
+  const inSvc     = vehicles.filter(v=>v.status==="inService").length;
+  const expiring  = vehicles.filter(v=>getTuvStatus(v.tuvExpiry)==="warning").length;
+  const expired   = vehicles.filter(v=>["expired","critical"].includes(getTuvStatus(v.tuvExpiry))).length;
+  const totalCost = expenses.reduce((s,e)=>s+e.amount,0);
+  const alerts    = vehicles.filter(v=>["expired","critical"].includes(getTuvStatus(v.tuvExpiry)));
+
+  return (
+    <div className="animate-in">
+      <h2 style={{ fontSize:20, fontWeight:800, color:C.text, marginBottom:20 }}>{t.dashboard.title}</h2>
+
+      {alerts.length > 0 && (
+        <div style={{ marginBottom:18 }}>
+          {alerts.map(v => {
+            const st = getTuvStatus(v.tuvExpiry);
+            const d  = Math.abs(diffInDays(v.tuvExpiry));
+            return (
+              <div key={v.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px", borderRadius:8, marginBottom:6, background: st==="critical" ? "#1e0810" : "#2d0f0f", border:`1px solid ${st==="critical" ? C.critical.border : C.expired.border}`, fontSize:13 }}>
+                <span>{st==="critical"?"🚨":"🔴"}</span>
+                <span style={{ fontWeight:700, color: st==="critical" ? C.critical.text : C.expired.text }}>{v.plate}</span>
+                <span style={{ color:C.textMuted }}>— TÜV {st==="critical" ? `CRITICAL: ${d} days overdue (§29 StVZO)` : `expired ${d} days ago`}</span>
+                <span style={{ marginLeft:"auto" }}><Badge status={st} pulsate={st==="critical"} /></span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(170px, 1fr))", gap:14, marginBottom:24 }}>
+        <StatCard icon="🚐" label={t.dashboard.totalVehicles} value={vehicles.length} color={C.blue} />
+        <StatCard icon="✅" label={t.dashboard.activeVehicles} value={active} color={C.green} />
+        <StatCard icon="🔧" label={t.dashboard.inService} value={inSvc} color={C.yellow} />
+        <StatCard icon="⚠️" label={t.dashboard.expiringSoon} value={expiring} color="#f97316" animate={expiring>0} />
+        <StatCard icon="❌" label={t.dashboard.expired} value={expired} color={C.red} animate={expired>0} />
+        <StatCard icon="💶" label="Ausgaben" value={`€${totalCost.toLocaleString("de-DE",{minimumFractionDigits:0})}`} color="#06b6d4" />
+      </div>
+
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18, marginBottom:18 }}>
+        {/* TÜV Health Grid */}
+        <div style={{ background:C.surface, borderRadius:12, padding:18, border:`1px solid ${C.border}` }}>
+          <div style={{ fontSize:12, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:14 }}>🔍 {t.dashboard.fleetHealth} — TÜV</div>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
+            {vehicles.map(v => {
+              const st = getTuvStatus(v.tuvExpiry);
+              const cfg = STATUS_CFG[st] || { color:C.textDim, badge:C.surfaceEl };
+              return (
+                <div key={v.id} title={`${v.plate}\nTÜV: ${v.tuvExpiry}`} style={{ width:52, height:36, borderRadius:7, background:cfg.badge+"22", border:`1px solid ${cfg.badge}66`, display:"flex", alignItems:"center", justifyContent:"center", cursor:"default", animation: st==="critical" ? "pulse-badge 2s infinite" : "none" }}>
+                  <span style={{ fontSize:9, fontWeight:800, color:cfg.color, fontFamily:"'DM Mono', monospace" }}>{v.plate.split(" ")[1]||v.plate.slice(-4)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ display:"flex", gap:14, marginTop:12, fontSize:11, color:C.textMuted }}>
+            {[["valid","✅ Valid"],["warning","⚠️ Warning"],["expired","❌ Expired"],["critical","🚨 Critical"]].map(([s,l])=>(
+              <span key={s}>{l}: <strong style={{ color: STATUS_CFG[s]?.color }}>{vehicles.filter(v=>getTuvStatus(v.tuvExpiry)===s).length}</strong></span>
+            ))}
+          </div>
+        </div>
+        {/* Recent Services */}
+        <div style={{ background:C.surface, borderRadius:12, padding:18, border:`1px solid ${C.border}` }}>
+          <div style={{ fontSize:12, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:14 }}>🔧 Letzte Wartungen</div>
+          {services.slice(0,5).map(s=>(
+            <div key={s.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"7px 0", borderBottom:`1px solid ${C.borderSub}`, fontSize:13 }}>
+              <div>
+                <span style={{ fontWeight:700, fontFamily:"'DM Mono', monospace", color:C.text }}>{s.plate}</span>
+                <span style={{ color:C.textMuted, marginLeft:8, fontSize:11 }}>{s.type}</span>
+              </div>
+              <span style={{ fontWeight:700, color:C.green }}>€{s.cost}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Expense breakdown */}
+      <div style={{ background:C.surface, borderRadius:12, padding:18, border:`1px solid ${C.border}` }}>
+        <div style={{ fontSize:12, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:14 }}>💶 Ausgaben nach Kategorie</div>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:12 }}>
+          {["service","fine","fuel","insurance"].map(cat=>{
+            const amt = expenses.filter(e=>e.category===cat).reduce((s,e)=>s+e.amount,0);
+            const pct = totalCost > 0 ? (amt/totalCost)*100 : 0;
+            const cols = { service:C.blue, fine:C.red, fuel:C.yellow, insurance:C.purple };
+            const icons = { service:"🔧", fine:"🚨", fuel:"⛽", insurance:"🛡️" };
+            return (
+              <div key={cat} style={{ background:C.surfaceEl, borderRadius:10, padding:"14px 16px", border:`1px solid ${C.border}` }}>
+                <div style={{ fontSize:13, marginBottom:4 }}>{icons[cat]}</div>
+                <div style={{ fontSize:11, color:C.textMuted, textTransform:"capitalize", marginBottom:6 }}>{cat}</div>
+                <div style={{ fontSize:18, fontWeight:800, color:cols[cat], fontFamily:"'DM Mono', monospace" }}>€{amt.toFixed(0)}</div>
+                <div style={{ height:4, background:C.border, borderRadius:2, marginTop:8 }}>
+                  <div style={{ height:"100%", width:`${pct}%`, background:cols[cat], borderRadius:2 }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// TÜV DASHBOARD (full enterprise module)
+// ═══════════════════════════════════════════════════════════════
+const TuvDashboard = ({ t, vehicles, setVehicles }) => {
+  const [search, setSearch]       = useState("");
+  const [filter, setFilter]       = useState("all");
+  const [sortField, setSortField] = useState("tuvExpiry");
+  const [sortDir, setSortDir]     = useState("asc");
+  const [page, setPage]           = useState(1);
+  const [menuId, setMenuId]       = useState(null);
+  const [renewVeh, setRenewVeh]   = useState(null);
+  const PAGE = 8;
+
+  const rows = useMemo(() => {
+    return vehicles
+      .map(v => ({ ...v, tuvSt: getTuvStatus(v.tuvExpiry), days: diffInDays(v.tuvExpiry) }))
+      .filter(v => {
+        const ms = search.toLowerCase();
+        return (filter==="all" || v.tuvSt===filter) &&
+          (v.plate.toLowerCase().includes(ms) || v.make.toLowerCase().includes(ms) || v.driver.toLowerCase().includes(ms));
+      })
+      .sort((a,b)=>{
+        let av = sortField==="days" ? a.days : (a[sortField]||"");
+        let bv = sortField==="days" ? b.days : (b[sortField]||"");
+        const c = av < bv ? -1 : av > bv ? 1 : 0;
+        return sortDir==="asc" ? c : -c;
+      });
+  }, [vehicles, search, filter, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length/PAGE));
+  const pageRows   = rows.slice((page-1)*PAGE, page*PAGE);
+
+  const kpis = useMemo(() => {
+    const v=vehicles, cs = v.filter(x=>getTuvStatus(x.tuvExpiry)==="valid").length,
+      ws=v.filter(x=>getTuvStatus(x.tuvExpiry)==="warning").length,
+      es=v.filter(x=>getTuvStatus(x.tuvExpiry)==="expired").length,
+      crit=v.filter(x=>getTuvStatus(x.tuvExpiry)==="critical").length;
+    const score = v.length > 0 ? Math.round(((cs+ws)/v.length)*10000)/100 : 100;
+    const nextV = [...v].filter(x=>diffInDays(x.tuvExpiry)>0).sort((a,b)=>diffInDays(a.tuvExpiry)-diffInDays(b.tuvExpiry))[0];
+    return { total:v.length, valid:cs, warning:ws, expired:es, critical:crit, score, nextPlate: nextV?.plate, nextDate: nextV?.tuvExpiry };
+  }, [vehicles]);
+
+  const doSort = f => { if(sortField===f) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortField(f); setSortDir("asc"); } setPage(1); };
+
+  const exportCSV = () => {
+    const hdr = ["Plate","Make","Model","Driver","TÜV Expiry","Status","Days"];
+    const body = rows.map(v=>[v.plate,v.make,v.model,v.driver,v.tuvExpiry||"N/A",v.tuvSt,v.days]);
+    const csv  = [hdr,...body].map(r=>r.join(",")).join("\n");
+    const a    = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`tuv-${Date.now()}.csv`; a.click();
+  };
+
+  const handleRenew = (id, form) => setVehicles(vs=>vs.map(v=>v.id===id ? {...v, tuvExpiry:form.expiryDate} : v));
+
+  const th = f => (
+    <th onClick={()=>doSort(f)} style={{ padding:"10px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, cursor:"pointer", userSelect:"none", background:C.surfaceEl, whiteSpace:"nowrap" }}>
+      {f} {sortField===f ? (sortDir==="asc"?"↑":"↓") : <span style={{color:C.textDim}}>↕</span>}
+    </th>
+  );
+
+  const tierColor = s => s>=95?"#3fb950":s>=85?C.blue:s>=70?C.yellow:s>=50?C.red:"#ff7b72";
+  const tierLabel = s => s>=95?"EXCELLENT":s>=85?"GOOD":s>=70?"FAIR":s>=50?"POOR":"CRITICAL";
+  const circ = 2*Math.PI*38, dash = (kpis.score/100)*circ;
+
+  return (
+    <div className="animate-in">
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:22 }}>
+        <div>
+          <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:3 }}>
+            <span style={{ width:7, height:7, borderRadius:"50%", background:C.green, boxShadow:`0 0 6px ${C.green}`, display:"inline-block" }} />
+            <span style={{ fontSize:10, color:C.textMuted, fontWeight:700, letterSpacing:1.2, textTransform:"uppercase" }}>Live · dcjHolding Group</span>
+          </div>
+          <h2 style={{ fontSize:20, fontWeight:800, color:C.text, margin:0 }}>TÜV / MOT Inspection Dashboard</h2>
+          <p style={{ fontSize:12, color:C.textMuted, margin:"3px 0 0" }}>Fleet compliance · {kpis.total} vehicles tracked</p>
+        </div>
+        <div style={{ display:"flex", gap:10 }}>
+          <button onClick={exportCSV} style={{ display:"flex", alignItems:"center", gap:6, padding:"8px 14px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, cursor:"pointer", fontSize:12, fontWeight:600 }}>⬇ Export CSV</button>
+          <button onClick={()=>setRenewVeh(vehicles[0])} style={{ display:"flex", alignItems:"center", gap:6, padding:"8px 14px", background:C.accent, border:"none", borderRadius:8, color:"#fff", cursor:"pointer", fontSize:12, fontWeight:700 }}>+ Record Inspection</button>
+        </div>
+      </div>
+
+      {kpis.critical > 0 && (
+        <div style={{ display:"flex", alignItems:"center", gap:12, padding:"12px 16px", background:"#200a14", border:`1px solid ${C.critical.border}`, borderRadius:10, marginBottom:18, animation:"pulse-badge 3s infinite" }}>
+          <span style={{ fontSize:18 }}>🚨</span>
+          <div>
+            <span style={{ fontWeight:700, color:C.critical.text }}>CRITICAL: {kpis.critical} vehicle{kpis.critical>1?"s":""} with TÜV overdue &gt;90 days</span>
+            <span style={{ color:C.textMuted, fontSize:11, marginLeft:10 }}>Grounding required under §29 StVZO</span>
+          </div>
+          <button onClick={()=>setFilter("critical")} style={{ marginLeft:"auto", padding:"4px 12px", background:C.critical.badge, border:"none", color:"#fff", borderRadius:6, cursor:"pointer", fontSize:11, fontWeight:700 }}>View</button>
+        </div>
+      )}
+
+      {/* KPI grid */}
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(7, 1fr)", gap:12, marginBottom:18 }}>
+        {[
+          ["Total Fleet","🚐",kpis.total,"All vehicles",C.blue,false],
+          ["Valid","✓",kpis.valid,">30 days",C.valid.text,false],
+          ["Warning","⚡",kpis.warning,"≤30 days",C.warning.text,kpis.warning>3],
+          ["Expired","✕",kpis.expired,"Past due",C.expired.text,kpis.expired>0],
+          ["Critical","⚠",kpis.critical,">90d overdue",C.critical.text,kpis.critical>0],
+          ["Next Expiry","📅",kpis.nextPlate||"—",kpis.nextDate||"",C.blue,false],
+        ].map(([l,i,v,s,c,a])=><StatCard key={l} label={l} icon={i} value={v} sub={s} color={c} animate={a} />)}
+        {/* Compliance gauge card */}
+        <div style={{ background:C.surface, borderRadius:12, padding:"16px 18px", border:`1px solid ${C.border}` }}>
+          <div style={{ fontSize:9, fontWeight:700, color:C.textMuted, letterSpacing:1.2, textTransform:"uppercase", marginBottom:10 }}>Compliance</div>
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            <div style={{ position:"relative", width:70, height:70, flexShrink:0 }}>
+              <svg width="70" height="70" viewBox="0 0 84 84">
+                <circle cx="42" cy="42" r="38" fill="none" stroke={C.borderSub} strokeWidth="7" />
+                <circle cx="42" cy="42" r="38" fill="none" stroke={tierColor(kpis.score)} strokeWidth="7"
+                  strokeDasharray={`${dash} ${circ-dash}`} strokeLinecap="round" transform="rotate(-90 42 42)"
+                  style={{transition:"stroke-dasharray 1s ease"}} />
+              </svg>
+              <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+                <span style={{ fontSize:14, fontWeight:800, color:tierColor(kpis.score), fontFamily:"'DM Mono', monospace" }}>{kpis.score.toFixed(0)}</span>
+                <span style={{ fontSize:8, color:C.textMuted }}>%</span>
+              </div>
+            </div>
+            <div style={{ fontSize:10, fontWeight:700, color:tierColor(kpis.score) }}>{tierLabel(kpis.score)}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, overflow:"hidden" }}>
+        <div style={{ display:"flex", gap:10, padding:"14px 18px", borderBottom:`1px solid ${C.border}`, flexWrap:"wrap", alignItems:"center" }}>
+          <div style={{ position:"relative", flex:1, minWidth:180, maxWidth:300 }}>
+            <span style={{ position:"absolute", left:10, top:"50%", transform:"translateY(-50%)", fontSize:13, color:C.textMuted }}>🔍</span>
+            <input value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Search plate, make, driver…"
+              style={{ width:"100%", padding:"7px 10px 7px 30px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:12 }} />
+          </div>
+          <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
+            {["all","valid","warning","expired","critical"].map(s=>{
+              const cfg = s==="all" ? {label:"All",color:C.blue} : {label:STATUS_CFG[s]?.label, color:STATUS_CFG[s]?.color};
+              const active = filter===s;
+              return (
+                <button key={s} onClick={()=>{setFilter(s);setPage(1);}} style={{ padding:"5px 12px", borderRadius:20, fontSize:11, fontWeight:600, cursor:"pointer",
+                  border:`1px solid ${active ? cfg.color : C.border}`, background: active ? cfg.color+"22" : "transparent", color: active ? cfg.color : C.textMuted }}>
+                  {cfg.label} {s!=="all" && <span style={{ marginLeft:4, background: active?cfg.color:C.border, color:"#fff", borderRadius:10, padding:"1px 5px", fontSize:9 }}>{kpis[s]??0}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <span style={{ marginLeft:"auto", fontSize:11, color:C.textMuted }}>{rows.length}/{kpis.total}</span>
+        </div>
+
+        <div style={{ overflowX:"auto" }}>
+          <table style={{ width:"100%", borderCollapse:"collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ padding:"9px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, background:C.surfaceEl }}>Plate / Vehicle</th>
+                <th style={{ padding:"9px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, background:C.surfaceEl }}>Driver</th>
+                <th onClick={()=>doSort("mileage")} style={{ padding:"9px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, background:C.surfaceEl, cursor:"pointer" }}>Mileage {sortField==="mileage"?(sortDir==="asc"?"↑":"↓"):<span style={{color:C.textDim}}>↕</span>}</th>
+                <th onClick={()=>doSort("tuvExpiry")} style={{ padding:"9px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, background:C.surfaceEl, cursor:"pointer" }}>TÜV Expiry {sortField==="tuvExpiry"?(sortDir==="asc"?"↑":"↓"):<span style={{color:C.textDim}}>↕</span>}</th>
+                <th onClick={()=>doSort("days")} style={{ padding:"9px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, background:C.surfaceEl, cursor:"pointer" }}>Days {sortField==="days"?(sortDir==="asc"?"↑":"↓"):<span style={{color:C.textDim}}>↕</span>}</th>
+                <th style={{ padding:"9px 14px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", borderBottom:`1px solid ${C.border}`, background:C.surfaceEl }}>Status</th>
+                <th style={{ padding:"9px 14px", background:C.surfaceEl, borderBottom:`1px solid ${C.border}` }}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.map((v,i) => {
+                const isCrit = v.tuvSt==="critical", isExp = v.tuvSt==="expired";
+                const dayColor = isCrit ? C.critical.text : isExp ? C.expired.text : v.tuvSt==="warning" ? C.warning.text : C.valid.text;
+                return (
+                  <tr key={v.id} style={{ background: isCrit?"#1a0810": isExp?"#120a0a": i%2===0?C.surface:C.surfaceEl, borderLeft:`3px solid ${isCrit?C.critical.border:isExp?C.expired.border:"transparent"}`, transition:"background .15s" }}
+                    onMouseEnter={e=>{if(!isCrit&&!isExp)e.currentTarget.style.background=C.surfaceEl}}
+                    onMouseLeave={e=>{e.currentTarget.style.background=isCrit?"#1a0810":isExp?"#120a0a":i%2===0?C.surface:C.surfaceEl}}>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}` }}>
+                      <div style={{ fontFamily:"'DM Mono', monospace", fontWeight:700, fontSize:13, color:C.text }}>{v.plate}</div>
+                      <div style={{ fontSize:11, color:C.textMuted }}>{v.make} {v.model} · {v.year}</div>
+                    </td>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}` }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:7 }}>
+                        <div style={{ width:24, height:24, borderRadius:"50%", background:C.surfaceEl, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:10, fontWeight:700, color:C.blue, flexShrink:0 }}>
+                          {v.driver!=="—" ? v.driver.split(" ").map(n=>n[0]).join("").slice(0,2) : "—"}
+                        </div>
+                        <span style={{ fontSize:12, color: v.driver==="—"?C.textDim:C.text }}>{v.driver}</span>
+                      </div>
+                    </td>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}`, fontFamily:"'DM Mono', monospace", fontSize:12, color:C.textMuted }}>{v.mileage.toLocaleString("de-DE")} km</td>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}`, fontFamily:"'DM Mono', monospace", fontSize:12, color:C.text }}>{v.tuvExpiry ? new Date(v.tuvExpiry).toLocaleDateString("de-DE") : "N/A"}</td>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}`, fontFamily:"'DM Mono', monospace", fontWeight:700, fontSize:13, color:dayColor }}>{v.days > 0 ? `+${v.days}` : v.days}</td>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}` }}><Badge status={v.tuvSt} pulsate={isCrit} /></td>
+                    <td style={{ padding:"11px 14px", borderBottom:`1px solid ${C.borderSub}`, position:"relative" }}>
+                      <button onClick={()=>setMenuId(menuId===v.id?null:v.id)} style={{ padding:"4px 9px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:6, color:C.text, cursor:"pointer", fontSize:16 }}>⋮</button>
+                      {menuId===v.id && (
+                        <div style={{ position:"absolute", right:0, top:"110%", zIndex:200, background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:10, minWidth:200, boxShadow:"0 8px 32px rgba(0,0,0,.5)", padding:"6px 0" }} onClick={e=>e.stopPropagation()}>
+                          {[["✏️","Edit Vehicle"],["🔄","Renew TÜV"],["👤","Assign Driver"],["📎","Upload Document"],["📅","Book Appointment"],["📊","View History"]].map(([ico,lbl])=>(
+                            <button key={lbl} onClick={()=>{if(lbl==="Renew TÜV")setRenewVeh(v); setMenuId(null);}} style={{ display:"flex", alignItems:"center", gap:9, width:"100%", padding:"8px 13px", background:"none", border:"none", cursor:"pointer", color:C.text, fontSize:12 }}
+                              onMouseEnter={e=>e.currentTarget.style.background=C.border}
+                              onMouseLeave={e=>e.currentTarget.style.background="none"}>
+                              <span>{ico}</span><span>{lbl}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {pageRows.length===0 && <tr><td colSpan={7} style={{ padding:"40px 20px", textAlign:"center", color:C.textMuted, fontSize:13 }}>No vehicles match.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 18px", borderTop:`1px solid ${C.border}` }}>
+          <span style={{ fontSize:11, color:C.textMuted }}>Showing {Math.min((page-1)*PAGE+1,rows.length)}–{Math.min(page*PAGE,rows.length)} of {rows.length}</span>
+          <div style={{ display:"flex", gap:5 }}>
+            <button onClick={()=>setPage(p=>Math.max(1,p-1))} disabled={page===1} style={{ padding:"4px 11px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:6, color:page===1?C.textDim:C.text, cursor:page===1?"not-allowed":"pointer", fontSize:12 }}>← Prev</button>
+            {Array.from({length:Math.min(totalPages,5)},(_,i)=>i+1).map(p=>(
+              <button key={p} onClick={()=>setPage(p)} style={{ padding:"4px 10px", borderRadius:6, border:`1px solid ${p===page?C.blue:C.border}`, background:p===page?C.accent:"none", color:p===page?"#fff":C.textMuted, cursor:"pointer", fontSize:12, fontWeight:p===page?700:400 }}>{p}</button>
+            ))}
+            <button onClick={()=>setPage(p=>Math.min(totalPages,p+1))} disabled={page===totalPages} style={{ padding:"4px 11px", background:C.surface, border:`1px solid ${C.border}`, borderRadius:6, color:page===totalPages?C.textDim:C.text, cursor:page===totalPages?"not-allowed":"pointer", fontSize:12 }}>Next →</button>
+          </div>
+        </div>
+      </div>
+
+      {/* Renew Modal */}
+      {renewVeh && (
+        <Modal open={true} onClose={()=>setRenewVeh(null)} title={`Renew TÜV — ${renewVeh.plate}`} width={500}>
+          {(() => {
+            const [form, setF] = useState({ inspectionDate:new Date().toISOString().split("T")[0], expiryDate:daysFromNow(730), result:"PASSED", inspectorOrg:"", certificateRef:"", notes:"" });
+            return (
+              <>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+                  <Field label="Inspection Date" value={form.inspectionDate} onChange={v=>setF(f=>({...f,inspectionDate:v}))} type="date" />
+                  <Field label="New Expiry Date"  value={form.expiryDate}    onChange={v=>setF(f=>({...f,expiryDate:v}))}    type="date" />
+                  <Field label="TÜV Organisation" value={form.inspectorOrg}  onChange={v=>setF(f=>({...f,inspectorOrg:v}))} />
+                  <Field label="Certificate #"    value={form.certificateRef} onChange={v=>setF(f=>({...f,certificateRef:v}))} />
+                  <Field label="Result" value={form.result} onChange={v=>setF(f=>({...f,result:v}))} options={[{v:"PASSED",l:"Passed"},{v:"PASSED_WITH_DEFECTS",l:"Passed w/ Defects"},{v:"FAILED",l:"Failed"}]} />
+                  <div>
+                    <label style={{ display:"block", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:4 }}>Document</label>
+                    <div onClick={()=>alert("Presigned S3 upload flow")} style={{ padding:"8px 11px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:8, color:C.textMuted, fontSize:12, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>📎 Attach TÜV Certificate</div>
+                  </div>
+                </div>
+                <Field label="Notes" value={form.notes} onChange={v=>setF(f=>({...f,notes:v}))} />
+                <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:16 }}>
+                  <button onClick={()=>setRenewVeh(null)} style={{ padding:"8px 18px", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.text, cursor:"pointer", fontWeight:600, fontSize:13 }}>Cancel</button>
+                  <button onClick={()=>{handleRenew(renewVeh.id,form);setRenewVeh(null);}} style={{ padding:"8px 18px", background:C.accent, border:"none", borderRadius:8, color:"#fff", cursor:"pointer", fontWeight:700, fontSize:13 }}>Save Inspection</button>
+                </div>
+              </>
+            );
+          })()}
+        </Modal>
+      )}
+      {menuId && <div style={{ position:"fixed", inset:0, zIndex:100 }} onClick={()=>setMenuId(null)} />}
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// VEHICLES PAGE
+// ═══════════════════════════════════════════════════════════════
+const VehiclesPage = ({ t, vehicles, setVehicles, employees, lang }) => {
+  const [search, setSearch] = useState("");
+  const [filterSt, setFilterSt] = useState("all");
+  const [modal, setModal]   = useState(false);
+  const [editing, setEditing] = useState(null);
+  const emptyForm = { plate:"", make:"", model:"", year:new Date().getFullYear(), color:"", vin:"", mileage:0, status:"active", driver:"", tuvExpiry:"", insurance:"", purchaseDate:"", purchasePrice:0 };
+  const [form, setForm]     = useState(emptyForm);
+  const rtl = lang==="ar";
+
+  const filtered = vehicles.filter(v =>
+    (filterSt==="all" || v.status===filterSt) &&
+    (v.plate.toLowerCase().includes(search.toLowerCase()) || v.make.toLowerCase().includes(search.toLowerCase()) || v.driver.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  const vsLabel = st => ({ active:t.vehicles.active, inService:t.vehicles.inService, outOfService:t.vehicles.outOfService, decommissioned:t.vehicles.decommissioned }[st]||st);
+
+  const openAdd  = ()     => { setEditing(null); setForm(emptyForm); setModal(true); };
+  const openEdit = v      => { setEditing(v); setForm({...v}); setModal(true); };
+  const doDelete = id     => { if(confirm("Delete this vehicle?")) setVehicles(vs=>vs.filter(v=>v.id!==id)); };
+  const doSave   = ()     => {
+    if(editing) setVehicles(vs=>vs.map(v=>v.id===editing.id?{...form,id:editing.id}:v));
+    else setVehicles(vs=>[...vs,{...form,id:"v"+Date.now()}]);
+    setModal(false);
+  };
+
+  const colSt = { active:C.green, inService:C.yellow, outOfService:C.red, decommissioned:C.textDim };
+
+  return (
+    <div className="animate-in">
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:18, flexWrap:"wrap", gap:10 }}>
+        <h2 style={{ fontSize:20, fontWeight:800, color:C.text, margin:0 }}>{t.vehicles.title}</h2>
+        <button onClick={openAdd} style={{ padding:"8px 18px", background:C.accent, color:"#fff", border:"none", borderRadius:9, fontWeight:700, cursor:"pointer", fontSize:13 }}>+ {t.vehicles.add}</button>
+      </div>
+      <div style={{ display:"flex", gap:10, marginBottom:14, flexWrap:"wrap", alignItems:"center" }}>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.vehicles.search} style={{ padding:"7px 12px", border:`1px solid ${C.border}`, borderRadius:9, fontSize:13, width:240, background:C.surfaceEl, color:C.text }} />
+        <select value={filterSt} onChange={e=>setFilterSt(e.target.value)} style={{ padding:"7px 11px", border:`1px solid ${C.border}`, borderRadius:9, fontSize:13, background:C.surfaceEl, color:C.text }}>
+          <option value="all">All Status</option>
+          {["active","inService","outOfService","decommissioned"].map(s=><option key={s} value={s}>{vsLabel(s)}</option>)}
+        </select>
+        <span style={{ marginLeft:"auto", fontSize:12, color:C.textMuted }}>{filtered.length} vehicles</span>
+      </div>
+
+      <div style={{ background:C.surface, borderRadius:12, overflow:"hidden", border:`1px solid ${C.border}` }}>
+        <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+          <thead>
+            <tr style={{ background:C.surfaceEl, borderBottom:`1px solid ${C.border}` }}>
+              {[t.vehicles.plate, t.vehicles.make, t.vehicles.model, t.vehicles.year, t.vehicles.mileage, t.vehicles.status, "TÜV", t.vehicles.driver, ""].map((h,i)=>(
+                <th key={i} style={{ padding:"9px 13px", textAlign:"left", fontWeight:700, color:C.textMuted, fontSize:10, letterSpacing:1, textTransform:"uppercase" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((v,i)=>{
+              const tst = getTuvStatus(v.tuvExpiry);
+              return (
+                <tr key={v.id} style={{ borderBottom:`1px solid ${C.borderSub}`, background:i%2===0?C.surface:C.surfaceEl }}
+                  onMouseEnter={e=>e.currentTarget.style.background=C.surfaceEl}
+                  onMouseLeave={e=>e.currentTarget.style.background=i%2===0?C.surface:C.surfaceEl}>
+                  <td style={{ padding:"10px 13px", fontWeight:700, fontFamily:"'DM Mono', monospace", color:C.text }}>{v.plate}</td>
+                  <td style={{ padding:"10px 13px", color:C.text }}>{v.make}</td>
+                  <td style={{ padding:"10px 13px", color:C.text }}>{v.model}</td>
+                  <td style={{ padding:"10px 13px", color:C.textMuted }}>{v.year}</td>
+                  <td style={{ padding:"10px 13px", fontFamily:"'DM Mono', monospace", color:C.textMuted }}>{v.mileage.toLocaleString("de-DE")} km</td>
+                  <td style={{ padding:"10px 13px" }}><span style={{ color:colSt[v.status], fontSize:12, fontWeight:600, display:"flex", alignItems:"center", gap:5 }}><span style={{ width:6, height:6, borderRadius:"50%", background:colSt[v.status], display:"inline-block" }}/>{vsLabel(v.status)}</span></td>
+                  <td style={{ padding:"10px 13px" }}><Badge status={tst} /></td>
+                  <td style={{ padding:"10px 13px", color:C.textMuted, fontSize:12 }}>{v.driver||"—"}</td>
+                  <td style={{ padding:"10px 13px" }}>
+                    <div style={{ display:"flex", gap:5 }}>
+                      <button onClick={()=>openEdit(v)} style={{ padding:"4px 9px", background:"#1d2d3e", color:C.blue, border:`1px solid ${C.blue}33`, borderRadius:6, cursor:"pointer", fontSize:11, fontWeight:600 }}>✏️</button>
+                      <button onClick={()=>doDelete(v.id)} style={{ padding:"4px 9px", background:"#2d0f0f", color:C.red, border:`1px solid ${C.red}33`, borderRadius:6, cursor:"pointer", fontSize:11 }}>🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {filtered.length===0 && <div style={{ padding:"40px", textAlign:"center", color:C.textMuted }}>{t.noData}</div>}
+      </div>
+
+      <Modal open={modal} onClose={()=>setModal(false)} title={editing ? t.vehicles.edit : t.vehicles.add} rtl={rtl}>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+          {[["Plate",t.vehicles.plate,"plate","text"],["Make",t.vehicles.make,"make","text"],["Model",t.vehicles.model,"model","text"],["Year",t.vehicles.year,"year","number"],["Color",t.vehicles.color,"color","text"],["Mileage",t.vehicles.mileage,"mileage","number"],["VIN","VIN","vin","text"]].map(([,l,k,tp])=>(
+            <Field key={k} label={l} value={form[k]||""} onChange={v=>setForm(f=>({...f,[k]:v}))} type={tp} rtl={rtl} />
+          ))}
+          <Field label={t.vehicles.status} value={form.status} onChange={v=>setForm(f=>({...f,status:v}))} options={["active","inService","outOfService","decommissioned"].map(s=>({v:s,l:vsLabel(s)}))} rtl={rtl} />
+          <Field label="TÜV Expiry" value={form.tuvExpiry||""} onChange={v=>setForm(f=>({...f,tuvExpiry:v}))} type="date" rtl={rtl} />
+          <Field label="Insurance Expiry" value={form.insurance||""} onChange={v=>setForm(f=>({...f,insurance:v}))} type="date" rtl={rtl} />
+          <Field label="Purchase Date" value={form.purchaseDate||""} onChange={v=>setForm(f=>({...f,purchaseDate:v}))} type="date" rtl={rtl} />
+          <Field label="Purchase Price €" value={form.purchasePrice||""} onChange={v=>setForm(f=>({...f,purchasePrice:v}))} type="number" rtl={rtl} />
+          <Field label={t.vehicles.driver} value={form.driver||""} onChange={v=>setForm(f=>({...f,driver:v}))}
+            options={[{v:"",l:"— Unassigned —"},...employees.filter(e=>e.role==="driver").map(e=>({v:e.name,l:e.name}))]} rtl={rtl} />
+        </div>
+        <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:14 }}>
+          <button onClick={()=>setModal(false)} style={{ padding:"8px 18px", border:`1px solid ${C.border}`, borderRadius:8, cursor:"pointer", background:"none", color:C.text, fontWeight:600, fontSize:13 }}>{t.actions.cancel}</button>
+          <button onClick={doSave} style={{ padding:"8px 18px", background:C.accent, color:"#fff", border:"none", borderRadius:8, cursor:"pointer", fontWeight:700, fontSize:13 }}>{t.actions.save}</button>
+        </div>
+      </Modal>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// USER PROFILE PAGE
+// ═══════════════════════════════════════════════════════════════
+const ProfilePage = ({ currentUser, lang }) => {
+  const inputRef = useRef(null);
+  const [user, setUser]         = useState({ firstName:"Refaat", lastName:"Ibrahim", email:"refaat.ibrahim@dcjholding.de", phone:"+49 711 123 4567", department:"IT & Systems", empCode:"EMP-001", avatarUrl:null, uLang:lang, timezone:"Europe/Berlin" });
+  const [notif, setNotif]       = useState({ email:true, sms:false, whatsapp:true, inApp:true });
+  const [tab, setTab]           = useState("profile");
+  const [saving, setSaving]     = useState(false);
+  const [saved,  setSaved]      = useState(false);
+  const [preview, setPreview]   = useState(null);
+  const [uploadErr, setUploadErr] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress]   = useState(0);
+  const [dragOver, setDragOver]   = useState(false);
+  const initials = `${user.firstName[0]}${user.lastName[0]}`;
+  const roleColor = { admin:"#8b5cf6", manager:"#3b82f6", dataEntry:"#0891b2", driver:"#16a34a" }[currentUser.role]||C.textMuted;
+  const roleLabel = { admin:"Administrator", manager:"Manager", dataEntry:"Data Entry", driver:"Driver/Technician" }[currentUser.role]||currentUser.role;
+
+  const processFile = async (file) => {
+    setUploadErr(null);
+    if (!["image/jpeg","image/png","image/webp","image/avif"].includes(file.type)) return setUploadErr("Only JPEG, PNG, WebP or AVIF accepted.");
+    if (file.size > 2*1024*1024) return setUploadErr(`File too large (${(file.size/1048576).toFixed(1)}MB). Max 2MB.`);
+    const reader = new FileReader(); reader.onload = e=>setPreview(e.target.result); reader.readAsDataURL(file);
+    setUploading(true); setProgress(0);
+    for(let p=0;p<=100;p+=25){ await new Promise(r=>setTimeout(r,80)); setProgress(p); }
+    setUser(u=>({...u,avatarUrl:URL.createObjectURL(file)}));
+    setUploading(false);
+  };
+
+  const doSave = async () => { setSaving(true); await new Promise(r=>setTimeout(r,900)); setSaving(false); setSaved(true); setTimeout(()=>setSaved(false),3000); };
+
+  const tabs = [["profile","👤","Profile"],["security","🔐","Security"],["notifications","🔔","Notifications"],["activity","📋","Activity"]];
+
+  return (
+    <div className="animate-in">
+      <div style={{ marginBottom:24 }}>
+        <div style={{ fontSize:10, color:C.textMuted, fontWeight:700, letterSpacing:1.2, textTransform:"uppercase", marginBottom:3 }}>Settings / Account</div>
+        <h2 style={{ fontSize:20, fontWeight:800, color:C.text, margin:0 }}>User Profile</h2>
+      </div>
+
+      {/* Identity banner */}
+      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:"20px 22px", marginBottom:20, display:"flex", alignItems:"center", gap:18 }}>
+        <div style={{ width:56, height:56, borderRadius:"50%", background:C.accent, display:"flex", alignItems:"center", justifyContent:"center", fontSize:19, fontWeight:800, color:"#fff", flexShrink:0, fontFamily:"'DM Mono', monospace", overflow:"hidden" }}>
+          {user.avatarUrl ? <img src={user.avatarUrl} style={{ width:"100%", height:"100%", objectFit:"cover" }} /> : initials}
+        </div>
+        <div style={{ flex:1 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:9 }}>
+            <span style={{ fontSize:17, fontWeight:800, color:C.text }}>{user.firstName} {user.lastName}</span>
+            <span style={{ padding:"2px 10px", borderRadius:20, background:roleColor+"22", color:roleColor, fontSize:11, fontWeight:700 }}>{roleLabel}</span>
+          </div>
+          <div style={{ fontSize:12, color:C.textMuted, marginTop:3 }}>{user.email}</div>
+          <div style={{ display:"flex", gap:14, marginTop:6, fontSize:11, color:C.textDim, flexWrap:"wrap" }}>
+            <span>🪪 {user.empCode}</span><span>🏢 {user.department}</span><span>🕐 Last login: Today 09:14</span>
+          </div>
+        </div>
+        {saved && <div style={{ background:"#0d2a1f", border:`1px solid ${C.green}`, borderRadius:8, padding:"7px 14px", fontSize:12, color:C.green }}>✓ Changes saved</div>}
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display:"flex", gap:2, borderBottom:`1px solid ${C.border}`, marginBottom:20 }}>
+        {tabs.map(([id,icon,lbl])=>(
+          <button key={id} onClick={()=>setTab(id)} style={{ padding:"9px 16px", background:"none", border:"none", borderBottom: tab===id?`2px solid ${C.blue}`:"2px solid transparent", color: tab===id?C.text:C.textMuted, cursor:"pointer", fontSize:13, fontWeight: tab===id?700:400, display:"flex", alignItems:"center", gap:6, transition:"color .15s" }}>
+            {icon} {lbl}
+          </button>
+        ))}
+      </div>
+
+      {/* Profile tab */}
+      {tab==="profile" && (
+        <div style={{ display:"grid", gridTemplateColumns:"260px 1fr", gap:18 }}>
+          <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22, display:"flex", flexDirection:"column", alignItems:"center" }}>
+            <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16, alignSelf:"flex-start" }}>Profile Photo</div>
+            <div style={{ position:"relative" }}>
+              <div onDragOver={e=>{e.preventDefault();setDragOver(true)}} onDragLeave={()=>setDragOver(false)}
+                onDrop={e=>{e.preventDefault();setDragOver(false);const f=e.dataTransfer.files[0];if(f)processFile(f);}}
+                onClick={()=>!uploading&&inputRef.current?.click()}
+                style={{ width:90, height:90, borderRadius:"50%", border:`2px dashed ${dragOver?C.blue:C.border}`, background:dragOver?`${C.blue}11`:C.surfaceEl, cursor:uploading?"not-allowed":"pointer", display:"flex", alignItems:"center", justifyContent:"center", overflow:"hidden", position:"relative", transition:"all .2s", boxShadow:dragOver?`0 0 0 4px ${C.blue}33`:"none" }}>
+                {preview||user.avatarUrl ? <img src={preview||user.avatarUrl} style={{ width:"100%", height:"100%", objectFit:"cover" }} /> : <span style={{ fontSize:30, fontWeight:800, color:C.blue, fontFamily:"'DM Mono', monospace" }}>{initials}</span>}
+                <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,.6)", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", opacity:dragOver?1:0, transition:"opacity .2s" }}>
+                  <span style={{ fontSize:20 }}>📷</span><span style={{ fontSize:9, color:"#fff", marginTop:3 }}>Drop here</span>
+                </div>
+                {uploading && (
+                  <div style={{ position:"absolute", inset:0, background:"rgba(0,0,0,.75)", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+                    <svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" fill="none" stroke={C.border} strokeWidth="5"/><circle cx="27" cy="27" r="22" fill="none" stroke={C.blue} strokeWidth="5" strokeDasharray={`${(progress/100)*138} 138`} strokeLinecap="round" transform="rotate(-90 27 27)" style={{transition:"stroke-dasharray .2s"}}/></svg>
+                    <span style={{ position:"absolute", fontSize:11, fontWeight:700, color:"#fff", fontFamily:"'DM Mono', monospace" }}>{progress}%</span>
+                  </div>
+                )}
+              </div>
+              {(preview||user.avatarUrl)&&!uploading && (
+                <button onClick={()=>{setPreview(null);setUser(u=>({...u,avatarUrl:null}));if(inputRef.current)inputRef.current.value="";}} style={{ position:"absolute", top:-2, right:-2, width:20, height:20, borderRadius:"50%", background:C.red, border:`2px solid ${C.bg}`, color:"#fff", fontSize:11, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700 }}>✕</button>
+              )}
+            </div>
+            <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" style={{ display:"none" }} onChange={e=>{const f=e.target.files?.[0];if(f)processFile(f);}} />
+            <button onClick={()=>!uploading&&inputRef.current?.click()} disabled={uploading} style={{ marginTop:12, padding:"6px 14px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, cursor:uploading?"not-allowed":"pointer", fontSize:11, fontWeight:600 }}>📷 {preview||user.avatarUrl?"Change Photo":"Upload Photo"}</button>
+            <div style={{ fontSize:9, color:C.textDim, marginTop:5, textAlign:"center" }}>JPG, PNG, WebP, AVIF · Max 2MB<br/>Drag & drop or click</div>
+            {uploadErr && <div style={{ background:"#200a0a", border:`1px solid ${C.red}44`, borderRadius:7, padding:"7px 10px", fontSize:11, color:C.red, textAlign:"center", marginTop:10 }}>⚠ {uploadErr}</div>}
+            <div style={{ width:"100%", borderTop:`1px solid ${C.border}`, marginTop:18, paddingTop:14 }}>
+              <div style={{ fontSize:9, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:8 }}>Access Level</div>
+              {[["Role",roleLabel,roleColor],["Plan","Enterprise",C.blue],["2FA","Not configured",C.red]].map(([l,v,col])=>(
+                <div key={l} style={{ display:"flex", justifyContent:"space-between", fontSize:12, marginBottom:5 }}>
+                  <span style={{ color:C.textMuted }}>{l}</span>
+                  <span style={{ fontWeight:600, color:col||C.text }}>{v}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+            <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22 }}>
+              <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>Personal Information</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+                <Field label="First Name"    value={user.firstName}   onChange={v=>setUser(u=>({...u,firstName:v}))} />
+                <Field label="Last Name"     value={user.lastName}    onChange={v=>setUser(u=>({...u,lastName:v}))} />
+                <Field label="Email"         value={user.email}       onChange={v=>setUser(u=>({...u,email:v}))}        type="email" />
+                <Field label="Phone"         value={user.phone}       onChange={v=>setUser(u=>({...u,phone:v}))} />
+                <Field label="Department"    value={user.department}  onChange={v=>setUser(u=>({...u,department:v}))} />
+                <Field label="Employee ID"   value={user.empCode}     disabled />
+              </div>
+            </div>
+            <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22 }}>
+              <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>Preferences</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 16px" }}>
+                <Field label="Interface Language" value={user.uLang} onChange={v=>setUser(u=>({...u,uLang:v}))} options={[{v:"de",l:"🇩🇪 Deutsch"},{v:"en",l:"🇬🇧 English"},{v:"ar",l:"🇸🇦 العربية"}]} />
+                <Field label="Timezone"           value={user.timezone} onChange={v=>setUser(u=>({...u,timezone:v}))} />
+              </div>
+            </div>
+            <div style={{ display:"flex", justifyContent:"flex-end", gap:10 }}>
+              <button style={{ padding:"9px 18px", background:"none", border:`1px solid ${C.border}`, borderRadius:8, color:C.text, cursor:"pointer", fontWeight:600, fontSize:13 }}>Discard</button>
+              <button onClick={doSave} disabled={saving} style={{ padding:"9px 22px", background:saving?C.border:C.accent, border:"none", borderRadius:8, color:"#fff", cursor:saving?"not-allowed":"pointer", fontWeight:700, fontSize:13, minWidth:130, textAlign:"center" }}>
+                {saving ? "Saving…" : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notifications tab */}
+      {tab==="notifications" && (
+        <div style={{ maxWidth:580, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22 }}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>Notification Channels</div>
+          <Toggle label="Email Notifications"  sub="Alerts, reports and reminders via company email" on={notif.email}    onChange={v=>setNotif(n=>({...n,email:v}))} />
+          <Toggle label="SMS Notifications"    sub="Critical alerts via SMS to registered phone"     on={notif.sms}      onChange={v=>setNotif(n=>({...n,sms:v}))} />
+          <Toggle label="WhatsApp Alerts"      sub="TÜV reminders, service due via WhatsApp Business" on={notif.whatsapp} onChange={v=>setNotif(n=>({...n,whatsapp:v}))} />
+          <Toggle label="In-App Notifications" sub="Real-time dashboard notifications and badges"    on={notif.inApp}    onChange={v=>setNotif(n=>({...n,inApp:v}))} />
+          <div style={{ display:"flex", justifyContent:"flex-end", marginTop:16 }}>
+            <button onClick={doSave} style={{ padding:"8px 18px", background:C.accent, border:"none", borderRadius:8, color:"#fff", cursor:"pointer", fontWeight:700, fontSize:13 }}>Save Preferences</button>
+          </div>
+        </div>
+      )}
+
+      {/* Security tab */}
+      {tab==="security" && (
+        <div style={{ maxWidth:580, display:"flex", flexDirection:"column", gap:13 }}>
+          {[["Change Password","Update your account password. Minimum 12 characters.","Update Password",C.accent,null],
+            ["Two-Factor Authentication","Add an extra layer of security using an authenticator app.","Enable 2FA","#16a34a","Recommended"],
+            ["Active Sessions","Manage devices currently logged into your account.","View Sessions",C.surfaceEl,null]].map(([title,desc,btn,col,badge])=>(
+            <div key={title} style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:18, display:"flex", justifyContent:"space-between", alignItems:"center", gap:16 }}>
+              <div>
+                <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4 }}>
+                  <span style={{ fontSize:14, fontWeight:700, color:C.text }}>{title}</span>
+                  {badge && <span style={{ padding:"1px 8px", background:"#16a34a33", color:C.green, borderRadius:10, fontSize:10, fontWeight:700 }}>{badge}</span>}
+                </div>
+                <div style={{ fontSize:12, color:C.textMuted, maxWidth:360 }}>{desc}</div>
+              </div>
+              <button onClick={()=>alert(`${title} — connect to backend API`)} style={{ padding:"7px 14px", background:col, border:`1px solid ${C.border}`, borderRadius:8, color:"#fff", cursor:"pointer", fontSize:12, fontWeight:600, flexShrink:0 }}>{btn}</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Activity tab */}
+      {tab==="activity" && (
+        <div style={{ maxWidth:660, background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22 }}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>Recent Activity</div>
+          {[["🔑","Signed in","Chrome · Stuttgart, DE","Today 09:14"],
+            ["✏️","Updated vehicle S-AT 1003","TÜV renewal recorded","Yesterday 14:32"],
+            ["📷","Avatar uploaded","profile-photo.jpg · 1.2MB","25 Feb 2026 11:05"],
+            ["📄","Generated PDF report","Fleet compliance Q1 2026","24 Feb 2026 16:48"],
+            ["👤","Added employee EMP-073","Driver — Field department","23 Feb 2026 10:22"]].map(([icon,action,meta,time],i)=>(
+            <div key={i} style={{ display:"flex", gap:12, padding:"11px 0", borderBottom:`1px solid ${C.border}` }}>
+              <div style={{ width:30, height:30, borderRadius:"50%", background:C.surfaceEl, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, flexShrink:0 }}>{icon}</div>
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:13, fontWeight:600, color:C.text }}>{action}</div>
+                <div style={{ fontSize:11, color:C.textMuted }}>{meta}</div>
+              </div>
+              <div style={{ fontSize:11, color:C.textDim, flexShrink:0, paddingTop:2 }}>{time}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// GPS PAGE
+// ═══════════════════════════════════════════════════════════════
+const GPSPage = () => {
+  const stCfg = { moving:{label:"Moving",color:C.blue}, parked:{label:"Parked",color:C.textMuted}, idle:{label:"Idle",color:C.yellow} };
+  return (
+    <div className="animate-in">
+      <h2 style={{ fontSize:20, fontWeight:800, color:C.text, marginBottom:20 }}>🗺️ GPS Live Tracking</h2>
+      <div style={{ background:"#0a1628", borderRadius:14, height:280, marginBottom:20, display:"flex", alignItems:"center", justifyContent:"center", position:"relative", overflow:"hidden", border:`1px solid ${C.border}` }}>
+        <div style={{ position:"absolute", inset:0, opacity:.1, backgroundImage:"radial-gradient(circle at 1px 1px, #58a6ff 1px, transparent 0)", backgroundSize:"28px 28px" }} />
+        <div style={{ position:"absolute", top:0, left:0, right:0, height:1, background:`linear-gradient(90deg, transparent, ${C.blue}44, transparent)` }} />
+        <div style={{ textAlign:"center", color:C.textMuted, zIndex:1 }}>
+          <div style={{ fontSize:44, marginBottom:10 }}>🗺️</div>
+          <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:4 }}>Stuttgart Region — Live GPS</div>
+          <div style={{ fontSize:12, marginBottom:16 }}>RouteControl API Integration (track.routecontrol.de)</div>
+          <div style={{ display:"flex", gap:8, justifyContent:"center", flexWrap:"wrap" }}>
+            {MOCK_GPS.map(v=>(
+              <div key={v.id} style={{ background: v.status==="moving"?`${C.blue}33`:`${C.border}66`, border:`1px solid ${v.status==="moving"?C.blue:C.border}`, color:C.text, padding:"4px 12px", borderRadius:20, fontSize:11, fontWeight:700, display:"flex", alignItems:"center", gap:6 }}>
+                <span style={{ width:5, height:5, borderRadius:"50%", background:stCfg[v.status]?.color, display:"inline-block", animation:v.status==="moving"?"pulse-badge 1.5s infinite":"none" }} />
+                {v.plate}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(200px, 1fr))", gap:12 }}>
+        {MOCK_GPS.map(v=>(
+          <div key={v.id} style={{ background:C.surface, borderRadius:11, padding:16, border:`1px solid ${C.border}` }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+              <span style={{ fontFamily:"'DM Mono', monospace", fontWeight:700, color:C.text }}>{v.plate}</span>
+              <span style={{ fontSize:11, fontWeight:700, color:stCfg[v.status]?.color, display:"flex", alignItems:"center", gap:4 }}>
+                <span style={{ width:6, height:6, borderRadius:"50%", background:stCfg[v.status]?.color, display:"inline-block" }} />
+                {stCfg[v.status]?.label}
+              </span>
+            </div>
+            <div style={{ fontSize:12, color:C.textMuted, display:"flex", flexDirection:"column", gap:3 }}>
+              <span>📍 {v.location}</span>
+              <span>⚡ {v.speed} km/h</span>
+              <span>🕐 {v.lastUpdate} ago</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// REPORTS PAGE
+// ═══════════════════════════════════════════════════════════════
+const ReportsPage = ({ vehicles, employees, services, expenses }) => {
+  const total = expenses.reduce((s,e)=>s+e.amount,0);
+  const expByCategory = ["service","fine","fuel","insurance"].map(cat=>({ cat, total:expenses.filter(e=>e.category===cat).reduce((s,e)=>s+e.amount,0) }));
+  const [from, setFrom] = useState("2024-01-01");
+  const [to,   setTo]   = useState("2024-12-31");
+
+  const doExportCSV = () => {
+    const rows = vehicles.map(v=>[v.plate,v.make,v.model,v.year,v.status,v.tuvExpiry,v.driver,v.mileage].join(","));
+    const csv = ["Plate,Make,Model,Year,Status,TUV Expiry,Driver,Mileage",...rows].join("\n");
+    const a = document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`fleet-report-${Date.now()}.csv`; a.click();
+  };
+
+  return (
+    <div className="animate-in">
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:20 }}>
+        <h2 style={{ fontSize:20, fontWeight:800, color:C.text, margin:0 }}>📋 Reports & Analytics</h2>
+        <div style={{ display:"flex", gap:10 }}>
+          <button onClick={doExportCSV} style={{ padding:"8px 14px", background:C.green, border:"none", borderRadius:8, color:"#fff", cursor:"pointer", fontSize:12, fontWeight:700 }}>📊 Export CSV</button>
+          <button onClick={()=>alert("PDF export → JasperReports backend integration")} style={{ padding:"8px 14px", background:C.red, border:"none", borderRadius:8, color:"#fff", cursor:"pointer", fontSize:12, fontWeight:700 }}>📄 Export PDF</button>
+        </div>
+      </div>
+      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:18, marginBottom:18 }}>
+        <div style={{ display:"flex", gap:16, alignItems:"flex-end", flexWrap:"wrap" }}>
+          <div><label style={{ display:"block", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:4 }}>From</label><input type="date" value={from} onChange={e=>setFrom(e.target.value)} style={{ padding:"7px 11px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13 }} /></div>
+          <div><label style={{ display:"block", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:4 }}>To</label><input type="date" value={to} onChange={e=>setTo(e.target.value)} style={{ padding:"7px 11px", background:C.surfaceEl, border:`1px solid ${C.border}`, borderRadius:8, color:C.text, fontSize:13 }} /></div>
+        </div>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18 }}>
+        <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:20 }}>
+          <div style={{ fontSize:12, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>💶 Expenses by Category</div>
+          {expByCategory.map(({cat,total:t})=>{
+            const pct = total>0?(t/total)*100:0;
+            const cols={service:C.blue, fine:C.red, fuel:C.yellow, insurance:C.purple};
+            const icons={service:"🔧", fine:"🚨", fuel:"⛽", insurance:"🛡️"};
+            return (
+              <div key={cat} style={{ marginBottom:12 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:4 }}>
+                  <span>{icons[cat]} {cat}</span>
+                  <span style={{ fontWeight:700, color:cols[cat] }}>€{t.toFixed(2)}</span>
+                </div>
+                <div style={{ height:7, background:C.border, borderRadius:4 }}>
+                  <div style={{ height:"100%", width:`${pct}%`, background:cols[cat], borderRadius:4, transition:"width 1s" }} />
+                </div>
+              </div>
+            );
+          })}
+          <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:10, marginTop:10, display:"flex", justifyContent:"space-between", fontWeight:700, fontSize:14 }}>
+            <span>Total</span><span style={{ color:C.blue }}>€{total.toFixed(2)}</span>
+          </div>
+        </div>
+        <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:20 }}>
+          <div style={{ fontSize:12, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>🚐 Fleet Summary</div>
+          {[
+            ["Total Vehicles",  vehicles.length,"🚐"],
+            ["Active",          vehicles.filter(v=>v.status==="active").length,"✅"],
+            ["TÜV Expired",     vehicles.filter(v=>["expired","critical"].includes(getTuvStatus(v.tuvExpiry))).length,"❌",true],
+            ["TÜV Warning",     vehicles.filter(v=>getTuvStatus(v.tuvExpiry)==="warning").length,"⚠️"],
+            ["Total Employees", employees.length,"👷"],
+            ["Service Events",  services.length,"🔧"],
+          ].map(([l,v,ico,warn])=>(
+            <div key={l} style={{ display:"flex", justifyContent:"space-between", padding:"7px 0", borderBottom:`1px solid ${C.borderSub}`, fontSize:13 }}>
+              <span style={{ color:C.textMuted }}>{ico} {l}</span>
+              <span style={{ fontWeight:700, color:warn&&v>0?C.red:C.text }}>{v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SETTINGS PAGE
+// ═══════════════════════════════════════════════════════════════
+const SettingsPage = ({ lang, setLang }) => {
+  const [tuv,  setTuv]  = useState(60);
+  const [svc,  setSvc]  = useState(30);
+  const [ins,  setIns]  = useState(30);
+  const [notif, setNotif] = useState({ email:true, sms:false, whatsapp:true });
+
+  return (
+    <div className="animate-in">
+      <h2 style={{ fontSize:20, fontWeight:800, color:C.text, marginBottom:20 }}>⚙️ Settings</h2>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18 }}>
+        <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22 }}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>🌍 Interface Language</div>
+          {[["de","🇩🇪 Deutsch"],["en","🇬🇧 English"],["ar","🇸🇦 العربية"]].map(([code,lbl])=>(
+            <button key={code} onClick={()=>setLang(code)} style={{ display:"block", width:"100%", textAlign:"left", padding:"10px 14px", marginBottom:6, borderRadius:9, border:`1px solid ${lang===code?C.blue:C.border}`, background:lang===code?`${C.blue}15`:"none", color:lang===code?C.text:C.textMuted, fontWeight:lang===code?700:400, cursor:"pointer", fontSize:14, transition:"all .15s" }}>{lbl}</button>
+          ))}
+        </div>
+        <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22 }}>
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>🔔 Alert Thresholds</div>
+          {[["TÜV Alert (days)",tuv,setTuv],["Service Alert (days)",svc,setSvc],["Insurance Alert (days)",ins,setIns]].map(([lbl,val,set])=>(
+            <div key={lbl} style={{ marginBottom:16 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, fontWeight:600, color:C.textMuted, marginBottom:5 }}>
+                <span>{lbl}</span><span style={{ color:C.blue, fontFamily:"'DM Mono', monospace" }}>{val}d</span>
+              </div>
+              <input type="range" min={7} max={180} value={val} onChange={e=>set(+e.target.value)} style={{ width:"100%", accentColor:C.blue }} />
+            </div>
+          ))}
+          <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginTop:20, marginBottom:10 }}>📬 Notifications</div>
+          {[["email","✉️ Email"],["sms","📱 SMS"],["whatsapp","💬 WhatsApp"]].map(([k,l])=>(
+            <Toggle key={k} label={l} on={notif[k]} onChange={v=>setNotif(n=>({...n,[k]:v}))} />
+          ))}
+        </div>
+      </div>
+      <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:22, marginTop:18 }}>
+        <div style={{ fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase", marginBottom:16 }}>🏗️ Technology Stack</div>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:10 }}>
+          {[["Frontend","Next.js 14 + TypeScript + Tailwind","#61dafb"],["Backend","NestJS + REST API","#e0234e"],["Database","PostgreSQL 16 + Prisma","#336791"],["Auth","JWT + Refresh Tokens","#10b981"],["GPS","RouteControl API","#6366f1"],["Reports","PDF + CSV Export","#ef4444"],["Queue","BullMQ + Redis","#dc382d"],["Storage","Cloudflare R2 (S3)","#f38020"],["Hosting","HPE Server + Docker + K3s","#2496ed"]].map(([l,d,col])=>(
+            <div key={l} style={{ padding:11, borderRadius:9, border:`1px solid ${col}33`, background:col+"0a" }}>
+              <div style={{ fontWeight:700, color:col, fontSize:11, marginBottom:3 }}>{l}</div>
+              <div style={{ color:C.textMuted, fontSize:11 }}>{d}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN APP SHELL
+// ═══════════════════════════════════════════════════════════════
+function App() {
+  const [lang, setLang]       = useState("de");
+  const [user, setUser]       = useState(null);
+  const [page, setPage]       = useState("dashboard");
+  const [vehicles, setVehicles] = useState(MOCK_VEHICLES);
+  const [employees]             = useState(MOCK_EMPLOYEES);
+  const [services, setServices] = useState(MOCK_SERVICES);
+  const [expenses, setExpenses] = useState(MOCK_EXPENSES);
+  const [collapsed, setCollapsed] = useState(false);
+  const t = i18n[lang] || i18n.de;
+  const rtl = lang === "ar";
+
+  if (!user) return <LoginPage onLogin={setUser} lang={lang} setLang={setLang} />;
+
+  const canAccess = p => {
+    if (user.role === "admin")     return true;
+    if (user.role === "manager")   return ["dashboard","tuv","vehicles","reports","gps","profile"].includes(p);
+    if (user.role === "dataEntry") return ["dashboard","vehicles","service","expenses","profile"].includes(p);
+    if (user.role === "driver")    return ["dashboard","profile"].includes(p);
+    return false;
+  };
+
+  const navItems = [
+    { key:"dashboard", icon:"📊", label:t.nav.dashboard },
+    { key:"tuv",       icon:"🔍", label:t.nav.tuv },
+    { key:"vehicles",  icon:"🚐", label:t.nav.vehicles },
+    { key:"employees", icon:"👷", label:t.nav.employees },
+    { key:"service",   icon:"🔧", label:t.nav.service },
+    { key:"expenses",  icon:"💶", label:t.nav.expenses },
+    { key:"reports",   icon:"📋", label:t.nav.reports },
+    { key:"gps",       icon:"🗺️", label:t.nav.gps },
+    { key:"profile",   icon:"👤", label:t.nav.profile },
+  ].filter(n => canAccess(n.key));
+
+  const alertCount = vehicles.filter(v=>["expired","critical"].includes(getTuvStatus(v.tuvExpiry))).length;
+  const sideW = collapsed ? 58 : 210;
+
+  return (
+    <div style={{ display:"flex", minHeight:"100vh", fontFamily:"'DM Sans', system-ui, sans-serif", background:C.bg, color:C.text, direction:rtl?"rtl":"ltr" }}>
+      {/* Sidebar */}
+      <div style={{ width:sideW, background:"#090d13", display:"flex", flexDirection:"column", position:"fixed", top:0, bottom:0, [rtl?"right":"left"]:0, zIndex:100, transition:"width .2s", borderRight:`1px solid ${C.border}` }}>
+        <div style={{ padding:"18px 12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", gap:10, overflow:"hidden" }}>
+          <span style={{ fontSize:22, flexShrink:0 }}>🚐</span>
+          {!collapsed && <div style={{ overflow:"hidden" }}>
+            <div style={{ color:C.text, fontWeight:800, fontSize:12, whiteSpace:"nowrap", letterSpacing:-0.3 }}>{t.appName}</div>
+            <div style={{ color:C.textDim, fontSize:9, whiteSpace:"nowrap" }}>{t.company}</div>
+          </div>}
+          <button onClick={()=>setCollapsed(c=>!c)} style={{ marginLeft:"auto", background:"none", border:"none", color:C.textMuted, cursor:"pointer", fontSize:14, flexShrink:0, padding:"2px 4px", borderRadius:4 }}>{collapsed?(rtl?"›":"‹"):(rtl?"‹":"›")}</button>
+        </div>
+        <nav style={{ flex:1, padding:"10px 6px", overflowY:"auto" }}>
+          {navItems.map(item=>(
+            <button key={item.key} onClick={()=>setPage(item.key)} title={collapsed?item.label:""} style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:collapsed?"9px":"8px 10px", borderRadius:8, border:"none", background:page===item.key?"rgba(88,166,255,.15)":"transparent", color:page===item.key?C.blue:C.textMuted, cursor:"pointer", fontSize:13, fontWeight:page===item.key?700:400, textAlign:rtl?"right":"left", marginBottom:2, transition:"all .15s", justifyContent:collapsed?"center":"flex-start", position:"relative" }}>
+              <span style={{ flexShrink:0 }}>{item.icon}</span>
+              {!collapsed && <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{item.label}</span>}
+              {item.key==="tuv" && alertCount>0 && <span style={{ position:collapsed?"absolute":"static", top:collapsed?2:undefined, right:collapsed?2:undefined, marginLeft:collapsed?undefined:"auto", background:C.red, color:"#fff", borderRadius:"50%", width:16, height:16, display:"flex", alignItems:"center", justifyContent:"center", fontSize:9, fontWeight:700 }}>{alertCount}</span>}
+            </button>
+          ))}
+        </nav>
+        <div style={{ padding:"12px 8px", borderTop:`1px solid ${C.border}` }}>
+          {!collapsed && (
+            <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
+              <div style={{ width:28, height:28, borderRadius:"50%", background:C.accent, display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:800, color:"#fff", flexShrink:0 }}>{user.name.split(" ").map(n=>n[0]).join("").slice(0,2)}</div>
+              <div style={{ overflow:"hidden" }}>
+                <div style={{ color:C.text, fontSize:11, fontWeight:700, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{user.name.split(" ")[0]}</div>
+                <div style={{ color:C.textDim, fontSize:9, textTransform:"capitalize" }}>{user.role}</div>
+              </div>
+            </div>
+          )}
+          <button onClick={()=>setUser(null)} title={t.logout} style={{ width:"100%", padding:collapsed?"7px":"6px", background:"rgba(248,81,73,.1)", color:"#f87171", border:"1px solid rgba(248,81,73,.2)", borderRadius:7, cursor:"pointer", fontSize:collapsed?16:11, fontWeight:600, display:"flex", alignItems:"center", justifyContent:"center", gap:4 }}>
+            {collapsed ? "↩" : <><span>↩</span>{t.logout}</>}
+          </button>
+        </div>
+      </div>
+
+      {/* Main content */}
+      <div style={{ [rtl?"marginRight":"marginLeft"]:sideW, flex:1, padding:"26px 28px", maxWidth:`calc(100vw - ${sideW}px)`, transition:"margin .2s" }}>
+        {page==="dashboard" && <Dashboard   t={t} vehicles={vehicles} services={services} expenses={expenses} />}
+        {page==="tuv"       && <TuvDashboard t={t} vehicles={vehicles} setVehicles={setVehicles} />}
+        {page==="vehicles"  && <VehiclesPage t={t} vehicles={vehicles} setVehicles={setVehicles} employees={employees} lang={lang} />}
+        {page==="employees" && (
+          <div className="animate-in">
+            <h2 style={{ fontSize:20, fontWeight:800, color:C.text, marginBottom:20 }}>{t.nav.employees}</h2>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px, 1fr))", gap:13 }}>
+              {employees.map(emp=>{
+                const rc = { admin:"#8b5cf6", manager:"#3b82f6", dataEntry:"#0891b2", driver:"#16a34a" }[emp.role]||C.textMuted;
+                const ri = { admin:"🔐", manager:"📊", dataEntry:"📋", driver:"🚗" }[emp.role]||"👤";
+                const rl = { admin:"Administrator", manager:"Manager", dataEntry:"Data Entry", driver:"Driver" }[emp.role]||emp.role;
+                return (
+                  <div key={emp.id} style={{ background:C.surface, borderRadius:12, padding:18, border:`1px solid ${C.border}` }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:11, marginBottom:11 }}>
+                      <div style={{ width:40, height:40, borderRadius:"50%", background:rc+"22", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>{ri}</div>
+                      <div>
+                        <div style={{ fontWeight:700, color:C.text, fontSize:14 }}>{emp.name}</div>
+                        <span style={{ fontSize:10, color:rc, fontWeight:700, background:rc+"18", padding:"1px 8px", borderRadius:12 }}>{rl}</span>
+                      </div>
+                    </div>
+                    <div style={{ fontSize:12, color:C.textMuted, display:"flex", flexDirection:"column", gap:2 }}>
+                      <span>🪪 {emp.empId}</span><span>📞 {emp.phone}</span><span>✉️ {emp.email}</span><span>🏢 {emp.department}</span>
+                      {emp.assignedVehicle && <span style={{ color:C.blue }}>🚐 {emp.assignedVehicle}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {page==="service"  && (
+          <div className="animate-in">
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+              <h2 style={{ fontSize:20, fontWeight:800, color:C.text, margin:0 }}>{t.nav.service}</h2>
+              <button onClick={()=>setServices(ss=>[...ss,{id:"s"+Date.now(),vehicleId:"v1",plate:"S-AT 1001",type:"oilChange",date:new Date().toISOString().split("T")[0],mileage:50000,cost:95,center:"Auto Service GmbH",nextDue:""}])}
+                style={{ padding:"8px 16px", background:C.yellow, color:"#000", border:"none", borderRadius:8, fontWeight:700, cursor:"pointer", fontSize:12 }}>+ Add Service</button>
+            </div>
+            <div style={{ background:C.surface, borderRadius:12, overflow:"hidden", border:`1px solid ${C.border}` }}>
+              <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+                <thead><tr style={{ background:C.surfaceEl, borderBottom:`1px solid ${C.border}` }}>
+                  {["Plate","Type","Date","Mileage","Cost","Center","Next Due"].map(h=><th key={h} style={{ padding:"9px 13px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase" }}>{h}</th>)}
+                </tr></thead>
+                <tbody>{services.map((s,i)=>(
+                  <tr key={s.id} style={{ borderBottom:`1px solid ${C.borderSub}`, background:i%2===0?C.surface:C.surfaceEl }}>
+                    <td style={{ padding:"10px 13px", fontFamily:"'DM Mono', monospace", fontWeight:700, color:C.text }}>{s.plate}</td>
+                    <td style={{ padding:"10px 13px", color:C.text }}>{s.type}</td>
+                    <td style={{ padding:"10px 13px", color:C.textMuted }}>{s.date}</td>
+                    <td style={{ padding:"10px 13px", fontFamily:"'DM Mono', monospace", color:C.textMuted }}>{Number(s.mileage).toLocaleString("de-DE")} km</td>
+                    <td style={{ padding:"10px 13px", fontWeight:700, color:C.green }}>€{s.cost}</td>
+                    <td style={{ padding:"10px 13px", color:C.textMuted }}>{s.center}</td>
+                    <td style={{ padding:"10px 13px", color:C.textMuted }}>{s.nextDue||"—"}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        {page==="expenses" && (
+          <div className="animate-in">
+            <h2 style={{ fontSize:20, fontWeight:800, color:C.text, marginBottom:20 }}>{t.nav.expenses}</h2>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:12, marginBottom:18 }}>
+              {["service","fine","fuel","insurance"].map(cat=>{
+                const amt = expenses.filter(e=>e.category===cat).reduce((s,e)=>s+e.amount,0);
+                const cols={service:C.blue, fine:C.red, fuel:C.yellow, insurance:C.purple};
+                const icons={service:"🔧", fine:"🚨", fuel:"⛽", insurance:"🛡️"};
+                return <StatCard key={cat} icon={icons[cat]} label={cat} value={`€${amt.toFixed(0)}`} color={cols[cat]} />;
+              })}
+            </div>
+            <div style={{ background:C.surface, borderRadius:12, overflow:"hidden", border:`1px solid ${C.border}` }}>
+              <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
+                <thead><tr style={{ background:C.surfaceEl, borderBottom:`1px solid ${C.border}` }}>
+                  {["Plate","Category","Amount","Date","Description"].map(h=><th key={h} style={{ padding:"9px 13px", textAlign:"left", fontSize:10, fontWeight:700, color:C.textMuted, letterSpacing:1, textTransform:"uppercase" }}>{h}</th>)}
+                </tr></thead>
+                <tbody>{expenses.map((e,i)=>{
+                  const cols={service:C.blue, fine:C.red, fuel:C.yellow, insurance:C.purple};
+                  return (
+                    <tr key={e.id} style={{ borderBottom:`1px solid ${C.borderSub}`, background:i%2===0?C.surface:C.surfaceEl }}>
+                      <td style={{ padding:"10px 13px", fontFamily:"'DM Mono', monospace", fontWeight:700, color:C.text }}>{e.plate}</td>
+                      <td style={{ padding:"10px 13px" }}><span style={{ background:cols[e.category]+"22", color:cols[e.category], padding:"2px 9px", borderRadius:12, fontSize:11, fontWeight:700 }}>{e.category}</span></td>
+                      <td style={{ padding:"10px 13px", fontWeight:700, color:C.green }}>€{e.amount.toFixed(2)}</td>
+                      <td style={{ padding:"10px 13px", color:C.textMuted }}>{e.date}</td>
+                      <td style={{ padding:"10px 13px", color:C.textMuted }}>{e.description}</td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        {page==="reports" && <ReportsPage vehicles={vehicles} employees={employees} services={services} expenses={expenses} />}
+        {page==="gps"     && <GPSPage />}
+        {page==="profile" && <ProfilePage currentUser={user} lang={lang} />}
+        {page==="settings"&& <SettingsPage lang={lang} setLang={setLang} />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
