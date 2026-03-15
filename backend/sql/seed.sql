@@ -27,15 +27,15 @@ INSERT INTO resellers (name, address, contact_name, phone, email) VALUES
 ('Stuttgart Autohaus GmbH', 'Stuttgart East', 'Peter Lang', '+49 711 333001', 'sales@autohaus.de'),
 ('German Fleet Cars AG', 'Munich', 'Julia Weiss', '+49 89 333002', 'fleet@gfcars.de');
 
-INSERT INTO vehicles (vehicle_code, license_plate, make, model, brand, production_year, color, vin, mileage, status, purchase_date, purchase_price, reseller_id) VALUES
-('VH-001', 'B-FM 1024', 'Volkswagen', 'Golf VIII GTE', 'VW', 2022, 'Blue', 'WVGZZZ1TZ00000001', 24512, 'Active', '2022-05-15', 38900, 1),
-('VH-002', 'HH-QX 500', 'BMW', '530d xDrive', 'BMW', 2021, 'Black', 'WBA5V310000000002', 112890, 'In Service', '2021-03-12', 52000, 2),
-('VH-003', 'M-FM 789', 'Mercedes', 'Sprinter', 'Mercedes-Benz', 2020, 'White', 'W1N90765000000003', 45200, 'Out of Service', '2020-08-01', 41000, 1),
-('VH-004', 'S-FM 4412', 'Audi', 'A4 Avant', 'Audi', 2023, 'Gray', 'TRUZZZF8000000004', 8420, 'Active', '2023-07-08', 44500, 2),
-('VH-005', 'K-FM 202', 'Land Rover', 'Defender', 'Land Rover', 2022, 'Green', 'SALGA2BE000000005', 15680, 'Active', '2022-11-11', 61000, 2),
-('VH-006', 'S-AA 1234', 'Mercedes-Benz', 'E 300', 'Mercedes-Benz', 2022, 'Silver', 'W1234567890ABCDE6', 45230, 'Active', '2022-05-15', 56000, 1),
-('VH-007', 'B-AD 1055', 'Mercedes', 'Vito', 'Mercedes-Benz', 2021, 'White', 'WDF44760300000007', 98700, 'Active', '2021-02-20', 42000, 1),
-('VH-008', 'B-AD 2024', 'Volkswagen', 'Transporter', 'VW', 2019, 'White', 'WV1ZZZ7HZ00000008', 143000, 'Active', '2019-06-17', 33000, 2);
+INSERT INTO vehicles (vehicle_code, license_plate, make, model, brand, production_year, color, gear_type, fuel_type, tyre_type, last_oil_change_date, last_oil_change_km, next_oil_change_date, next_oil_change_km, vin, mileage, status, purchase_date, purchase_price, reseller_id) VALUES
+('VH-001', 'B-FM 1024', 'Volkswagen', 'Golf VIII GTE', 'VW', 2022, 'Blue', 'Automatic', 'Hybrid', 'Summer', '2024-03-05', 24000, '2024-10-05', 34000, 'WVGZZZ1TZ00000001', 24512, 'Active', '2022-05-15', 38900, 1),
+('VH-002', 'HH-QX 500', 'BMW', '530d xDrive', 'BMW', 2021, 'Black', 'Automatic', 'Diesel', 'Winter', '2023-09-15', 102500, '2024-05-15', 117500, 'WBA5V310000000002', 112890, 'In Service', '2021-03-12', 52000, 2),
+('VH-003', 'M-FM 789', 'Mercedes', 'Sprinter', 'Mercedes-Benz', 2020, 'White', 'Normal', 'Diesel', 'All Seasons', '2023-06-10', 41000, '2024-02-10', 51000, 'W1N90765000000003', 45200, 'Out of Service', '2020-08-01', 41000, 1),
+('VH-004', 'S-FM 4412', 'Audi', 'A4 Avant', 'Audi', 2023, 'Gray', 'Automatic', 'Benzin', 'Summer', '2024-01-20', 7200, '2024-09-20', 17200, 'TRUZZZF8000000004', 8420, 'Active', '2023-07-08', 44500, 2),
+('VH-005', 'K-FM 202', 'Land Rover', 'Defender', 'Land Rover', 2022, 'Green', 'Automatic', 'Diesel', 'All Seasons', '2023-11-20', 15500, '2024-11-20', 25500, 'SALGA2BE000000005', 15680, 'Active', '2022-11-11', 61000, 2),
+('VH-006', 'S-AA 1234', 'Mercedes-Benz', 'E 300', 'Mercedes-Benz', 2022, 'Silver', 'Automatic', 'Hybrid', 'Summer', '2024-01-12', 44100, '2025-01-12', 54100, 'W1234567890ABCDE6', 45230, 'Active', '2022-05-15', 56000, 1),
+('VH-007', 'B-AD 1055', 'Mercedes', 'Vito', 'Mercedes-Benz', 2021, 'White', 'Normal', 'Diesel', 'Winter', '2023-10-01', 89000, '2024-06-01', 99000, 'WDF44760300000007', 98700, 'Active', '2021-02-20', 42000, 1),
+('VH-008', 'B-AD 2024', 'Volkswagen', 'Transporter', 'VW', 2019, 'White', 'Normal', 'Diesel', 'All Seasons', '2024-02-01', 142500, '2024-08-01', 150000, 'WV1ZZZ7HZ00000008', 143000, 'Active', '2019-06-17', 33000, 2);
 
 INSERT INTO vehicle_assignments (vehicle_id, employee_id, start_date, end_date, notes) VALUES
 (1, 1, '2023-01-10', NULL, 'Primary vehicle for Jonas'),

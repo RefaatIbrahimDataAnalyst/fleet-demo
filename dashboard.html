@@ -358,6 +358,41 @@
     .op-node.warn .v { color: #b56a00; }
     .op-node.bad .v { color: #b42318; }
 
+    .vehicle-detail-strip {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      z-index: 3;
+    }
+
+    .vehicle-detail-card {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid #d7e3f1;
+      border-radius: 10px;
+      padding: 8px;
+      box-shadow: 0 4px 10px rgba(16, 48, 81, 0.08);
+    }
+
+    .vehicle-detail-title {
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1a4068;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .vehicle-detail-row {
+      font-size: 11px;
+      color: #304e6f;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
     .chart-title {
       margin: 0 0 8px;
       color: #16385f;
@@ -535,7 +570,7 @@
       }
 
       .vehicle-network {
-        min-height: 520px;
+        min-height: 620px;
       }
 
       .vehicle-hub {
@@ -544,6 +579,10 @@
 
       .op-node {
         max-width: 150px;
+      }
+
+      .vehicle-detail-strip {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -571,7 +610,7 @@
 </head>
 <body class="dashboard-modern">
   <div class="site-top"><div class="container"><div>Vehicle Fleet Management System</div><div>Stuttgart Operations Centre</div></div></div>
-  <header class="site-header"><div class="container"><div class="brand"><div class="brand-mark">VF</div><div><h1>Aladdin Fuhrpark - Manager Command Dashboard</h1><p>Decisions, compliance, costs, and actions in one adaptive cockpit</p></div></div><div class="search-wrap"><input id="globalSearch" placeholder="Search by plate, make, model, manager note" /><button class="btn" id="searchBtn">Apply</button></div></div></header>
+  <header class="site-header"><div class="container"><div class="brand"><div><h1>Fuhrpark - Manager Command Dashboard</h1><p>Decisions, compliance, costs, and actions in one adaptive cockpit</p></div></div><div class="search-wrap"><input id="globalSearch" placeholder="Search by plate, make, model, manager note" /><button class="btn" id="searchBtn">Apply</button></div></div></header>
   <nav class="main-nav"><div class="container"><a href="dashboard.html" class="active">Dashboard</a><a href="fleet_manager.html">Vehicles</a><a href="employees.html">Employees</a><a href="service.html">Service</a><a href="expenses.html">Expenses</a><a href="reports.html">Reports</a><a href="enterprise_dashboard.html">Enterprise</a><a href="gps_tracking.html">GPS Tracking</a></div></nav>
 
   <div class="container" style="padding:18px 0 24px;">
@@ -1196,9 +1235,23 @@
       const owner = vehicle.owner_company || 'N/A';
       const status = normalizeStatus(vehicle.status);
       const mileage = Number(vehicle.mileage || 0).toLocaleString('en-GB');
+      const color = vehicle.color || '-';
+      const gear = vehicle.gear_type || '-';
+      const fuel = vehicle.fuel_type || '-';
+      const tyre = vehicle.tyre_type || '-';
+      const oilLastDate = vehicle.last_oil_change_date || '-';
+      const oilLastKm = vehicle.last_oil_change_km ? `${Number(vehicle.last_oil_change_km).toLocaleString('en-GB')} km` : '-';
+      const oilNextDate = vehicle.next_oil_change_date || '-';
+      const oilNextKm = vehicle.next_oil_change_km ? `${Number(vehicle.next_oil_change_km).toLocaleString('en-GB')} km` : '-';
 
       const activeAssignment = state.raw.assignments.find((a) => Number(a.vehicle_id) === Number(vehicle.id) && !a.end_date);
       const driverName = activeAssignment ? (activeAssignment.employee_name || activeAssignment.employee || 'Assigned') : 'Unassigned';
+      const driver = activeAssignment
+        ? state.raw.employees.find((e) => Number(e.id) === Number(activeAssignment.employee_id))
+        : null;
+      const driverPhone = driver ? (driver.phone || '-') : '-';
+      const driverEmail = driver ? (driver.email || '-') : '-';
+      const driverRole = driver ? (driver.role_name || driver.roleName || '-') : '-';
 
       const vehicleServices = vm.services.filter((s) => Number(s.vehicle_id) === Number(vehicle.id));
       const vehicleExpenses = vm.expenses.filter((e) => Number(e.vehicle_id) === Number(vehicle.id));
@@ -1220,7 +1273,8 @@
         { key: 'Costs', value: money(vehicleExpenses.reduce((acc, r) => acc + num(r.amount), 0)), x: 50, y: 88, css: '' },
         { key: 'Service', value: lastService === '-' ? 'No records' : `Last ${lastService}`, x: 20, y: 78, css: '' },
         { key: 'Alerts', value: `${alertsCount} open`, x: 12, y: 50, css: alertsCount > 0 ? 'warn' : 'ok' },
-        { key: 'Owner', value: owner, x: 20, y: 22, css: '' }
+        { key: 'Owner', value: owner, x: 20, y: 22, css: '' },
+        { key: 'Oil Next', value: `${oilNextDate} / ${oilNextKm}`, x: 50, y: 4, css: '' }
       ];
 
       const lineSvg = `<svg class="net-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${opNodes.map((n) => `<line x1="50" y1="50" x2="${n.x}" y2="${n.y}" stroke="#8fb0d1" stroke-width="0.35" />`).join('')}</svg>`;
@@ -1233,6 +1287,33 @@
           <div class="vehicle-hub-meta">Owner: ${owner}</div>
         </div>
         ${opNodes.map((n) => `<div class="op-node ${n.css}" style="left:${n.x}%; top:${n.y}%;"><div class="k">${n.key}</div><div class="v">${n.value}</div></div>`).join('')}
+        <div class="vehicle-detail-strip">
+          <div class="vehicle-detail-card">
+            <h5 class="vehicle-detail-title">Car Details</h5>
+            <div class="vehicle-detail-row">Plate: ${plate}</div>
+            <div class="vehicle-detail-row">Make/Model: ${makeModel}</div>
+            <div class="vehicle-detail-row">Color: ${color}</div>
+            <div class="vehicle-detail-row">Gear: ${gear}</div>
+            <div class="vehicle-detail-row">Fuel: ${fuel}</div>
+            <div class="vehicle-detail-row">Tyre: ${tyre}</div>
+          </div>
+          <div class="vehicle-detail-card">
+            <h5 class="vehicle-detail-title">Driver Details</h5>
+            <div class="vehicle-detail-row">Name: ${driverName}</div>
+            <div class="vehicle-detail-row">Role: ${driverRole}</div>
+            <div class="vehicle-detail-row">Phone: ${driverPhone}</div>
+            <div class="vehicle-detail-row">Email: ${driverEmail}</div>
+            <div class="vehicle-detail-row">Assignment Start: ${activeAssignment ? (activeAssignment.start_date || '-') : '-'}</div>
+          </div>
+          <div class="vehicle-detail-card">
+            <h5 class="vehicle-detail-title">Car Service</h5>
+            <div class="vehicle-detail-row">Last Service: ${lastService}</div>
+            <div class="vehicle-detail-row">Oil Last Change: ${oilLastDate}</div>
+            <div class="vehicle-detail-row">Oil Last KM: ${oilLastKm}</div>
+            <div class="vehicle-detail-row">Oil Next Change: ${oilNextDate}</div>
+            <div class="vehicle-detail-row">Oil Next KM: ${oilNextKm}</div>
+          </div>
+        </div>
       `;
     }
 
@@ -1359,6 +1440,10 @@
       drawKeyValue('Plate', snap.vehicle.license_plate || '-');
       drawKeyValue('Make / Model', `${snap.vehicle.make || '-'} ${snap.vehicle.model || ''}`.trim());
       drawKeyValue('VIN', snap.vehicle.vin || '-');
+      drawKeyValue('Color', snap.vehicle.color || '-');
+      drawKeyValue('Gear Type', snap.vehicle.gear_type || '-');
+      drawKeyValue('Fuel Type', snap.vehicle.fuel_type || '-');
+      drawKeyValue('Tyre Type', snap.vehicle.tyre_type || '-');
       drawKeyValue('Status', normalizeStatus(snap.vehicle.status));
       drawKeyValue('Mileage', `${Number(snap.vehicle.mileage || 0).toLocaleString('en-GB')} km`);
       drawKeyValue('Owner Company', snap.vehicle.owner_company || '-');
@@ -1381,6 +1466,10 @@
       drawKeyValue('Notes', snap.assignment ? (snap.assignment.notes || '-') : '-');
 
       drawSection('Operational Summary');
+      drawKeyValue('Oil Last Change', snap.vehicle.last_oil_change_date || '-');
+      drawKeyValue('Oil Last KM', snap.vehicle.last_oil_change_km ? `${Number(snap.vehicle.last_oil_change_km).toLocaleString('en-GB')} km` : '-');
+      drawKeyValue('Oil Next Change', snap.vehicle.next_oil_change_date || '-');
+      drawKeyValue('Oil Next KM', snap.vehicle.next_oil_change_km ? `${Number(snap.vehicle.next_oil_change_km).toLocaleString('en-GB')} km` : '-');
       drawKeyValue('Service Records (scope)', String(snap.services.length));
       drawKeyValue('Expense Records (scope)', String(snap.expenses.length));
       drawKeyValue('Open Alerts (scope)', String(snap.alerts.length));
@@ -1520,6 +1609,14 @@
           model: v.model || '',
           photo_url: v.photo_url || v.photoUrl || '',
           owner_company: v.owner_company || v.ownerCompany || '',
+          color: v.color || '',
+          gear_type: v.gear_type || v.gearType || '',
+          fuel_type: v.fuel_type || v.fuelType || '',
+          tyre_type: v.tyre_type || v.tyreType || '',
+          last_oil_change_date: v.last_oil_change_date || v.lastOilChangeDate || '',
+          last_oil_change_km: v.last_oil_change_km || v.lastOilChangeKm || null,
+          next_oil_change_date: v.next_oil_change_date || v.nextOilChangeDate || '',
+          next_oil_change_km: v.next_oil_change_km || v.nextOilChangeKm || null,
           status: v.status || '',
           mileage: v.mileage || 0,
         }))

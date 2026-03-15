@@ -6,3 +6,4 @@ backend/node_modules/
 Thumbs.db
 backend/data/*.db
 backend/*.db
+.env*.local

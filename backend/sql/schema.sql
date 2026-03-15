@@ -63,6 +63,13 @@ CREATE TABLE IF NOT EXISTS vehicles (
   brand TEXT,
   production_year INTEGER,
   color TEXT,
+  gear_type TEXT CHECK(gear_type IN ('Automatic','Normal')),
+  fuel_type TEXT CHECK(fuel_type IN ('Diesel','Benzin','Electric','Hybrid')),
+  tyre_type TEXT CHECK(tyre_type IN ('Winter','Summer','All Seasons')),
+  last_oil_change_date TEXT,
+  last_oil_change_km INTEGER,
+  next_oil_change_date TEXT,
+  next_oil_change_km INTEGER,
   vin TEXT NOT NULL UNIQUE,
   mileage INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL CHECK(status IN ('Active','In Service','Out of Service','Decommissioned')),
@@ -151,6 +158,8 @@ CREATE TABLE IF NOT EXISTS fines (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   vehicle_id INTEGER NOT NULL,
   employee_id INTEGER,
+  responsible_employee_id INTEGER,
+  assignment_id INTEGER,
   issue_date TEXT NOT NULL,
   reason TEXT NOT NULL,
   amount REAL NOT NULL,
@@ -159,7 +168,9 @@ CREATE TABLE IF NOT EXISTS fines (
   paid_date TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (vehicle_id) REFERENCES vehicles(id),
-  FOREIGN KEY (employee_id) REFERENCES employees(id)
+  FOREIGN KEY (employee_id) REFERENCES employees(id),
+  FOREIGN KEY (responsible_employee_id) REFERENCES employees(id),
+  FOREIGN KEY (assignment_id) REFERENCES vehicle_assignments(id)
 );
 
 CREATE TABLE IF NOT EXISTS appointments (
@@ -234,6 +245,7 @@ CREATE INDEX IF NOT EXISTS idx_services_vehicle ON services(vehicle_id);
 CREATE INDEX IF NOT EXISTS idx_inspections_vehicle ON inspections(vehicle_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_vehicle ON expenses(vehicle_id);
 CREATE INDEX IF NOT EXISTS idx_fines_vehicle ON fines(vehicle_id);
+CREATE INDEX IF NOT EXISTS idx_fines_responsible_employee ON fines(responsible_employee_id);
 CREATE INDEX IF NOT EXISTS idx_insurance_vehicle ON insurance_policies(vehicle_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_status ON notifications(status);
 
@@ -340,8 +352,29 @@ SELECT
   ROUND(COALESCE(SUM(f.amount), 0), 2) AS total_fine_amount,
   ROUND(COALESCE(SUM(CASE WHEN f.status = 'Open' THEN f.amount ELSE 0 END), 0), 2) AS open_fine_amount
 FROM employees e
-LEFT JOIN fines f ON f.employee_id = e.id
+LEFT JOIN fines f ON COALESCE(f.responsible_employee_id, f.employee_id) = e.id
 GROUP BY e.id, e.employee_code, employee_name;
+
+CREATE VIEW IF NOT EXISTS vw_fine_responsibility AS
+SELECT
+  f.id,
+  f.vehicle_id,
+  v.license_plate,
+  f.issue_date,
+  f.reason,
+  f.amount,
+  f.status,
+  f.due_date,
+  f.paid_date,
+  f.assignment_id,
+  COALESCE(f.responsible_employee_id, f.employee_id, va.employee_id) AS responsible_employee_id,
+  COALESCE(re.first_name || ' ' || re.last_name, 'Unassigned') AS responsible_employee_name,
+  va.start_date AS assignment_start_date,
+  va.end_date AS assignment_end_date
+FROM fines f
+JOIN vehicles v ON v.id = f.vehicle_id
+LEFT JOIN vehicle_assignments va ON va.id = f.assignment_id
+LEFT JOIN employees re ON re.id = COALESCE(f.responsible_employee_id, f.employee_id, va.employee_id);
 
 CREATE VIEW IF NOT EXISTS vw_upcoming_alerts AS
 SELECT

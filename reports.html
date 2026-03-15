@@ -18,8 +18,9 @@
         <li><a href="#" onclick="openVehiclePdfReport(event)">Vehicle Report PDF</a></li>
         <li><a href="#" onclick="exportTuvCsv(event)">TUV Compliance Report (Excel)</a></li>
         <li><a href="#" onclick="exportExpenseCsv(event)">Expense Excel Export</a></li>
+        <li><a href="#" onclick="openFineResponsibilityReport(event)">Fine Responsibility & Assignment Report</a></li>
         <li><a href="#" onclick="openEnterprisePreview(event)">Open Enterprise Dashboard</a></li>
-        <li><a href="how_to_use.html">How to use Aladdin Fuhrpark Web App</a></li>
+        <li><a href="how_to_use.html">How to use Fuhrpark Web App</a></li>
       </ul>
     </aside>
 
@@ -259,6 +260,55 @@
       downloadCsv('expense_by_category.csv', ['Category', 'Total Amount', 'Entries'], rows);
     }
 
+    async function openFineResponsibilityReport(e) {
+      if (e) e.preventDefault();
+      const res = await apiFetch('/api/reports/fine-responsibility');
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert('Failed to load fine responsibility report');
+        return;
+      }
+
+      const previewRows = json.data.map((r) => `<tr>
+        <td>${r.fine_id}</td>
+        <td>${r.license_plate}</td>
+        <td>${r.make} ${r.model}</td>
+        <td>${r.issue_date}</td>
+        <td>${r.responsible_employee_name || 'Unassigned'}</td>
+        <td>${r.assignment_start_date || '-'}</td>
+        <td>${r.assignment_end_date || 'Present'}</td>
+        <td>${r.reason}</td>
+        <td>${Number(r.amount || 0).toLocaleString('de-DE')} EUR</td>
+        <td>${r.status}</td>
+        <td>${r.responsibility_note}</td>
+      </tr>`).join('');
+
+      renderSelectedReport(
+        'Fine Responsibility & Assignment History',
+        `<div class="table-wrap"><table><thead><tr><th>Fine ID</th><th>Vehicle</th><th>Make / Model</th><th>Issue Date</th><th>Responsible Driver</th><th>Assign Start</th><th>Assign End</th><th>Reason</th><th>Amount</th><th>Status</th><th>Liability Note</th></tr></thead><tbody>${previewRows || '<tr><td colspan="11">No fine responsibility records</td></tr>'}</tbody></table></div>`
+      );
+
+      const rows = json.data.map((r) => [
+        r.fine_id,
+        r.license_plate,
+        `${r.make || ''} ${r.model || ''}`.trim(),
+        r.issue_date,
+        r.responsible_employee_name || 'Unassigned',
+        r.assignment_start_date || '',
+        r.assignment_end_date || '',
+        r.reason,
+        r.amount,
+        r.status,
+        r.responsibility_note,
+      ]);
+
+      downloadCsv(
+        'fine_responsibility_assignment_report.csv',
+        ['Fine ID', 'Vehicle', 'Make Model', 'Issue Date', 'Responsible Driver', 'Assignment Start', 'Assignment End', 'Reason', 'Amount', 'Status', 'Liability Note'],
+        rows
+      );
+    }
+
     async function openEnterprisePreview(e) {
       if (e) e.preventDefault();
       const res = await apiFetch('/api/reports/enterprise');
@@ -323,6 +373,11 @@
           title: 'Service Risk Report',
           meta: `${Number(s.service_overdue || 0).toLocaleString('de-DE')} overdue services`,
           price: 'Operational priority',
+        },
+        {
+          title: 'Fine Responsibility Report',
+          meta: 'Driver assignment at fine date',
+          price: 'Liability tracking',
         },
       ].map((r) => `<article class="catalog-card">
         <h4>${r.title}</h4>

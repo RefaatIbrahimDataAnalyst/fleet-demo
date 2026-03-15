@@ -58,8 +58,28 @@
               <div><label>VIN</label><input id="fVin" /></div>
             </div>
             <div class="form-row">
+              <div><label>Color</label><input id="fColor" placeholder="e.g. White" /></div>
+              <div><label>Gear Type</label><select id="fGearType"><option value="">Select</option><option>Automatic</option><option>Normal</option></select></div>
+            </div>
+            <div class="form-row">
               <div><label>Mileage</label><input id="fMileage" type="number" value="0" /></div>
+              <div><label>Fuel Type</label><select id="fFuelType"><option value="">Select</option><option>Diesel</option><option>Benzin</option><option>Electric</option><option>Hybrid</option></select></div>
+            </div>
+            <div class="form-row">
+              <div><label>Tyre Type</label><select id="fTyreType"><option value="">Select</option><option>Winter</option><option>Summer</option><option>All Seasons</option></select></div>
+              <div></div>
+            </div>
+            <div class="form-row">
+              <div><label>Last Oil Change Date</label><input id="fLastOilDate" type="date" /></div>
+              <div><label>Last Oil Change Kilometrage</label><input id="fLastOilKm" type="number" min="0" /></div>
+            </div>
+            <div class="form-row">
+              <div><label>Next Oil Change Date</label><input id="fNextOilDate" type="date" /></div>
+              <div><label>Next Oil Change Kilometrage</label><input id="fNextOilKm" type="number" min="0" /></div>
+            </div>
+            <div class="form-row">
               <div><label>Status</label><select id="fStatus"><option>Active</option><option>In Service</option><option>Out of Service</option><option>Decommissioned</option></select></div>
+              <div></div>
             </div>
             <div class="form-row">
               <div><label>Company Owner</label><select id="fOwnerCompany"><option>Aladdin-Telekommunikation</option><option>BitNetz</option><option>DCJHolding</option></select></div>
@@ -76,7 +96,7 @@
 
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Photo</th><th>Plate</th><th>Make / Model</th><th>VIN</th><th>Company</th><th>Seller</th><th>Mileage</th><th>TUV</th><th>Status</th><th>Driver</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Photo</th><th>Plate</th><th>Make / Model</th><th>Color</th><th>Gear</th><th>Fuel</th><th>Tyre</th><th>Oil Last (Date/KM)</th><th>Oil Next (Date/KM)</th><th>VIN</th><th>Company</th><th>Seller</th><th>Mileage</th><th>TUV</th><th>Status</th><th>Driver</th><th>Actions</th></tr></thead>
               <tbody id="vehicleRows"></tbody>
             </table>
           </div>
@@ -154,6 +174,12 @@
         <td>${v.photoUrl ? `<img src="${v.photoUrl}" alt="vehicle" class="rect-photo md" />` : '-'}</td>
         <td><a href="car_details.html?id=${v.id}">${v.licensePlate}</a></td>
         <td>${v.make} ${v.model}</td>
+        <td>${v.color || '-'}</td>
+        <td>${v.gearType || '-'}</td>
+        <td>${v.fuelType || '-'}</td>
+        <td>${v.tyreType || '-'}</td>
+        <td>${v.lastOilChangeDate || '-'} / ${v.lastOilChangeKm ? Number(v.lastOilChangeKm).toLocaleString('de-DE') + ' km' : '-'}</td>
+        <td>${v.nextOilChangeDate || '-'} / ${v.nextOilChangeKm ? Number(v.nextOilChangeKm).toLocaleString('de-DE') + ' km' : '-'}</td>
         <td>${v.vin}</td>
         <td>${v.ownerCompany || '-'}</td>
         <td>${v.resellerPhotoUrl ? `<img src="${v.resellerPhotoUrl}" alt="seller" class="circle-photo sm" /><br>` : ''}${v.resellerName || '-'}</td>
@@ -173,6 +199,12 @@
         <div class="meta">${v.make} ${v.model}</div>
         <div class="meta">Company: ${v.ownerCompany || '-'}</div>
         <div class="meta">Seller: ${v.resellerPhotoUrl ? `<img src="${v.resellerPhotoUrl}" alt="seller" class="circle-photo sm" /> ` : ''}${v.resellerName || '-'}</div>
+        <div class="meta">Color: ${v.color || '-'}</div>
+        <div class="meta">Gear: ${v.gearType || '-'}</div>
+        <div class="meta">Fuel: ${v.fuelType || '-'}</div>
+        <div class="meta">Tyre: ${v.tyreType || '-'}</div>
+        <div class="meta">Oil Last: ${v.lastOilChangeDate || '-'}${v.lastOilChangeKm ? ` @ ${Number(v.lastOilChangeKm).toLocaleString('de-DE')} km` : ''}</div>
+        <div class="meta">Oil Next: ${v.nextOilChangeDate || '-'}${v.nextOilChangeKm ? ` @ ${Number(v.nextOilChangeKm).toLocaleString('de-DE')} km` : ''}</div>
         <div class="meta">VIN: ${v.vin.slice(0, 10)}...</div>
         <div class="meta">Driver: ${v.assignedDriver || 'Unassigned'}</div>
         <div class="meta">TUV: ${v.tuvExpiryDate || '-'}</div>
@@ -375,6 +407,14 @@
       document.getElementById('fMake').value = '';
       document.getElementById('fModel').value = '';
       document.getElementById('fVin').value = '';
+      document.getElementById('fColor').value = '';
+      document.getElementById('fGearType').value = '';
+      document.getElementById('fFuelType').value = '';
+      document.getElementById('fTyreType').value = '';
+      document.getElementById('fLastOilDate').value = '';
+      document.getElementById('fLastOilKm').value = '';
+      document.getElementById('fNextOilDate').value = '';
+      document.getElementById('fNextOilKm').value = '';
       document.getElementById('fMileage').value = '0';
       document.getElementById('fStatus').value = 'Active';
       document.getElementById('fTuvExpiry').value = '';
@@ -396,6 +436,14 @@
       document.getElementById('fMake').value = v.make || '';
       document.getElementById('fModel').value = v.model || '';
       document.getElementById('fVin').value = v.vin || '';
+      document.getElementById('fColor').value = v.color || '';
+      document.getElementById('fGearType').value = v.gearType || '';
+      document.getElementById('fFuelType').value = v.fuelType || '';
+      document.getElementById('fTyreType').value = v.tyreType || '';
+      document.getElementById('fLastOilDate').value = v.lastOilChangeDate || '';
+      document.getElementById('fLastOilKm').value = v.lastOilChangeKm || '';
+      document.getElementById('fNextOilDate').value = v.nextOilChangeDate || '';
+      document.getElementById('fNextOilKm').value = v.nextOilChangeKm || '';
       document.getElementById('fMileage').value = v.mileage || 0;
       document.getElementById('fStatus').value = v.status || 'Active';
       document.getElementById('fTuvExpiry').value = v.tuvExpiryDate || '';
@@ -426,6 +474,14 @@
         make: document.getElementById('fMake').value.trim(),
         model: document.getElementById('fModel').value.trim(),
         vin: document.getElementById('fVin').value.trim(),
+        color: document.getElementById('fColor').value.trim() || null,
+        gearType: document.getElementById('fGearType').value || null,
+        fuelType: document.getElementById('fFuelType').value || null,
+        tyreType: document.getElementById('fTyreType').value || null,
+        lastOilChangeDate: document.getElementById('fLastOilDate').value || null,
+        lastOilChangeKm: Number(document.getElementById('fLastOilKm').value || 0) || null,
+        nextOilChangeDate: document.getElementById('fNextOilDate').value || null,
+        nextOilChangeKm: Number(document.getElementById('fNextOilKm').value || 0) || null,
         mileage: Number(document.getElementById('fMileage').value || 0),
         status: document.getElementById('fStatus').value,
         tuvExpiryDate: document.getElementById('fTuvExpiry').value || null,

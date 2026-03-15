@@ -125,6 +125,40 @@ function computeTuvStatus(expiryDate) {
   return "Valid";
 }
 
+const GEAR_TYPES = new Set(["Automatic", "Normal"]);
+const FUEL_TYPES = new Set(["Diesel", "Benzin", "Electric", "Hybrid"]);
+const TYRE_TYPES = new Set(["Winter", "Summer", "All Seasons"]);
+
+function validateVehicleEnums(payload) {
+  if (payload.gearType && !GEAR_TYPES.has(payload.gearType)) {
+    return "gearType must be one of: Automatic, Normal";
+  }
+  if (payload.fuelType && !FUEL_TYPES.has(payload.fuelType)) {
+    return "fuelType must be one of: Diesel, Benzin, Electric, Hybrid";
+  }
+  if (payload.tyreType && !TYRE_TYPES.has(payload.tyreType)) {
+    return "tyreType must be one of: Winter, Summer, All Seasons";
+  }
+  return null;
+}
+
+function resolveFineResponsibility(vehicleId, issueDate) {
+  return db
+    .prepare(
+      `SELECT va.id AS assignment_id, va.employee_id,
+              e.first_name || ' ' || e.last_name AS employee_name,
+              va.start_date, va.end_date
+       FROM vehicle_assignments va
+       JOIN employees e ON e.id = va.employee_id
+       WHERE va.vehicle_id = ?
+         AND DATE(va.start_date) <= DATE(?)
+         AND (va.end_date IS NULL OR DATE(va.end_date) >= DATE(?))
+       ORDER BY DATE(va.start_date) DESC, va.id DESC
+       LIMIT 1`
+    )
+    .get(vehicleId, issueDate, issueDate);
+}
+
 function toVehicleRow(row) {
   return {
     id: row.id,
@@ -135,6 +169,13 @@ function toVehicleRow(row) {
     brand: row.brand,
     productionYear: row.production_year,
     color: row.color,
+    gearType: row.gear_type || null,
+    fuelType: row.fuel_type || null,
+    tyreType: row.tyre_type || null,
+    lastOilChangeDate: row.last_oil_change_date || null,
+    lastOilChangeKm: row.last_oil_change_km || null,
+    nextOilChangeDate: row.next_oil_change_date || null,
+    nextOilChangeKm: row.next_oil_change_km || null,
     vin: row.vin,
     mileage: row.mileage,
     status: row.status,
@@ -265,9 +306,12 @@ app.post("/api/vehicles", (req, res) => {
     if (!payload[field]) return fail(res, 400, `${field} is required`);
   }
 
+  const enumError = validateVehicleEnums(payload);
+  if (enumError) return fail(res, 400, enumError);
+
   const stmt = db.prepare(
-     `INSERT INTO vehicles (vehicle_code, license_plate, make, model, brand, production_year, color, vin, mileage, status, purchase_date, purchase_price, owner_company, photo_url, reseller_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     `INSERT INTO vehicles (vehicle_code, license_plate, make, model, brand, production_year, color, gear_type, fuel_type, tyre_type, last_oil_change_date, last_oil_change_km, next_oil_change_date, next_oil_change_km, vin, mileage, status, purchase_date, purchase_price, owner_company, photo_url, reseller_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   const vehicleCode = payload.vehicleCode || `VH-${String(Date.now()).slice(-6)}`;
@@ -279,6 +323,13 @@ app.post("/api/vehicles", (req, res) => {
     payload.brand || null,
     payload.productionYear || null,
     payload.color || null,
+    payload.gearType || null,
+    payload.fuelType || null,
+    payload.tyreType || null,
+    payload.lastOilChangeDate || null,
+    payload.lastOilChangeKm || null,
+    payload.nextOilChangeDate || null,
+    payload.nextOilChangeKm || null,
     payload.vin,
     payload.mileage || 0,
     payload.status,
@@ -310,6 +361,9 @@ app.put("/api/vehicles/:id", (req, res) => {
   const existing = db.prepare("SELECT * FROM vehicles WHERE id = ?").get(req.params.id);
   if (!existing) return fail(res, 404, "Vehicle not found");
 
+  const enumError = validateVehicleEnums(payload);
+  if (enumError) return fail(res, 400, enumError);
+
   db.prepare(
     `UPDATE vehicles SET
       license_plate = ?,
@@ -318,6 +372,13 @@ app.put("/api/vehicles/:id", (req, res) => {
       brand = ?,
       production_year = ?,
       color = ?,
+      gear_type = ?,
+      fuel_type = ?,
+      tyre_type = ?,
+      last_oil_change_date = ?,
+      last_oil_change_km = ?,
+      next_oil_change_date = ?,
+      next_oil_change_km = ?,
       vin = ?,
       mileage = ?,
       status = ?,
@@ -335,6 +396,13 @@ app.put("/api/vehicles/:id", (req, res) => {
     payload.brand ?? existing.brand,
     payload.productionYear ?? existing.production_year,
     payload.color ?? existing.color,
+    payload.gearType ?? existing.gear_type,
+    payload.fuelType ?? existing.fuel_type,
+    payload.tyreType ?? existing.tyre_type,
+    payload.lastOilChangeDate ?? existing.last_oil_change_date,
+    payload.lastOilChangeKm ?? existing.last_oil_change_km,
+    payload.nextOilChangeDate ?? existing.next_oil_change_date,
+    payload.nextOilChangeKm ?? existing.next_oil_change_km,
     payload.vin ?? existing.vin,
     payload.mileage ?? existing.mileage,
     payload.status ?? existing.status,
@@ -738,14 +806,150 @@ app.get("/api/fines", (req, res) => {
   const rows = db
     .prepare(
       `SELECT f.*, v.license_plate,
-              COALESCE(e.first_name || ' ' || e.last_name, NULL) AS employee_name
+              COALESCE(re.first_name || ' ' || re.last_name, e.first_name || ' ' || e.last_name, NULL) AS employee_name,
+              COALESCE(f.responsible_employee_id, f.employee_id, va.employee_id) AS responsible_employee_id,
+              va.start_date AS assignment_start_date,
+              va.end_date AS assignment_end_date
        FROM fines f
        JOIN vehicles v ON v.id = f.vehicle_id
        LEFT JOIN employees e ON e.id = f.employee_id
+       LEFT JOIN vehicle_assignments va ON va.id = f.assignment_id
+       LEFT JOIN employees re ON re.id = COALESCE(f.responsible_employee_id, f.employee_id, va.employee_id)
        ORDER BY DATE(f.issue_date) DESC`
     )
     .all();
   ok(res, rows);
+});
+
+app.post("/api/fines", (req, res) => {
+  const p = req.body || {};
+  const required = ["vehicleId", "issueDate", "reason", "amount"];
+  for (const field of required) {
+    if (p[field] === undefined || p[field] === null || p[field] === "") {
+      return fail(res, 400, `${field} is required`);
+    }
+  }
+
+  const vehicle = db.prepare("SELECT id FROM vehicles WHERE id = ?").get(p.vehicleId);
+  if (!vehicle) return fail(res, 404, "Vehicle not found");
+
+  const responsibility = resolveFineResponsibility(p.vehicleId, p.issueDate);
+  const responsibleEmployeeId =
+    p.responsibleEmployeeId || p.employeeId || (responsibility ? responsibility.employee_id : null);
+  const assignmentId = p.assignmentId || (responsibility ? responsibility.assignment_id : null);
+
+  const result = db
+    .prepare(
+      `INSERT INTO fines (
+        vehicle_id,
+        employee_id,
+        responsible_employee_id,
+        assignment_id,
+        issue_date,
+        reason,
+        amount,
+        status,
+        due_date,
+        paid_date
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      p.vehicleId,
+      p.employeeId || null,
+      responsibleEmployeeId,
+      assignmentId,
+      p.issueDate,
+      p.reason,
+      p.amount,
+      p.status || "Open",
+      p.dueDate || null,
+      p.paidDate || null
+    );
+
+  const created = db
+    .prepare(
+      `SELECT f.*, v.license_plate,
+              COALESCE(re.first_name || ' ' || re.last_name, NULL) AS employee_name,
+              va.start_date AS assignment_start_date,
+              va.end_date AS assignment_end_date
+       FROM fines f
+       JOIN vehicles v ON v.id = f.vehicle_id
+       LEFT JOIN vehicle_assignments va ON va.id = f.assignment_id
+       LEFT JOIN employees re ON re.id = f.responsible_employee_id
+       WHERE f.id = ?`
+    )
+    .get(result.lastInsertRowid);
+
+  ok(res, created);
+});
+
+app.put("/api/fines/:id", (req, res) => {
+  const id = req.params.id;
+  const existing = db.prepare("SELECT * FROM fines WHERE id = ?").get(id);
+  if (!existing) return fail(res, 404, "Fine not found");
+
+  const p = req.body || {};
+  const nextIssueDate = p.issueDate ?? existing.issue_date;
+  const nextVehicleId = p.vehicleId ?? existing.vehicle_id;
+  const resolved = resolveFineResponsibility(nextVehicleId, nextIssueDate);
+
+  const nextAssignmentId =
+    p.assignmentId ?? existing.assignment_id ?? (resolved ? resolved.assignment_id : null);
+  const nextResponsibleEmployeeId =
+    p.responsibleEmployeeId ??
+    existing.responsible_employee_id ??
+    p.employeeId ??
+    existing.employee_id ??
+    (resolved ? resolved.employee_id : null);
+
+  db.prepare(
+    `UPDATE fines SET
+      vehicle_id = ?,
+      employee_id = ?,
+      responsible_employee_id = ?,
+      assignment_id = ?,
+      issue_date = ?,
+      reason = ?,
+      amount = ?,
+      status = ?,
+      due_date = ?,
+      paid_date = ?
+     WHERE id = ?`
+  ).run(
+    nextVehicleId,
+    p.employeeId ?? existing.employee_id,
+    nextResponsibleEmployeeId,
+    nextAssignmentId,
+    nextIssueDate,
+    p.reason ?? existing.reason,
+    p.amount ?? existing.amount,
+    p.status ?? existing.status,
+    p.dueDate ?? existing.due_date,
+    p.paidDate ?? existing.paid_date,
+    id
+  );
+
+  const updated = db
+    .prepare(
+      `SELECT f.*, v.license_plate,
+              COALESCE(re.first_name || ' ' || re.last_name, NULL) AS employee_name,
+              va.start_date AS assignment_start_date,
+              va.end_date AS assignment_end_date
+       FROM fines f
+       JOIN vehicles v ON v.id = f.vehicle_id
+       LEFT JOIN vehicle_assignments va ON va.id = f.assignment_id
+       LEFT JOIN employees re ON re.id = f.responsible_employee_id
+       WHERE f.id = ?`
+    )
+    .get(id);
+  ok(res, updated);
+});
+
+app.delete("/api/fines/:id", (req, res) => {
+  const result = db.prepare("DELETE FROM fines WHERE id = ?").run(req.params.id);
+  if (result.changes === 0) return fail(res, 404, "Fine not found");
+  ok(res, { deleted: true });
 });
 
 app.get("/api/insurance", (req, res) => {
@@ -885,6 +1089,37 @@ app.get("/api/reports/expenses/vehicle", (req, res) => {
 
 app.get("/api/reports/driver-fines", (req, res) => {
   ok(res, db.prepare("SELECT * FROM vw_driver_fines ORDER BY total_fine_amount DESC").all());
+});
+
+app.get("/api/reports/fine-responsibility", (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT fr.id AS fine_id,
+              fr.vehicle_id,
+              fr.license_plate,
+              v.make,
+              v.model,
+              fr.issue_date,
+              fr.reason,
+              fr.amount,
+              fr.status,
+              fr.due_date,
+              fr.paid_date,
+              fr.assignment_id,
+              fr.responsible_employee_id,
+              fr.responsible_employee_name,
+              fr.assignment_start_date,
+              fr.assignment_end_date,
+              CASE
+                WHEN fr.assignment_start_date IS NULL THEN 'No assignment found at fine date'
+                ELSE 'Assigned driver is responsible at fine date'
+              END AS responsibility_note
+       FROM vw_fine_responsibility fr
+       JOIN vehicles v ON v.id = fr.vehicle_id
+       ORDER BY DATE(fr.issue_date) DESC, fr.id DESC`
+    )
+    .all();
+  ok(res, rows);
 });
 
 app.get("/api/reports/vehicle/:id", (req, res) => {
