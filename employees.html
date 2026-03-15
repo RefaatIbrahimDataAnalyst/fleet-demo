@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employees</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="site-top"><div class="container"><div>Home | Help | My Account</div><div>Employees Directory</div></div></div>
+  <header class="site-header"><div class="container"><div class="brand"><div class="brand-mark">VF</div><div><h1>Employee and Driver Registry</h1><p>Role and assignment management</p></div></div><div class="search-wrap"><input id="empSearch" placeholder="Search employee" /><button class="btn">Search</button></div></div></header>
+  <nav class="main-nav"><div class="container"><a href="dashboard.html">Dashboard</a><a href="fleet_manager.html">Vehicles</a><a href="employees.html" class="active">Employees</a><a href="service.html">Service</a><a href="expenses.html">Expenses</a><a href="reports.html">Reports</a><a href="enterprise_dashboard.html">Enterprise</a><a href="gps_tracking.html">GPS Tracking</a></div></nav>
+
+  <div class="container page-shell">
+    <aside class="sidebar">
+      <h3>Filters</h3>
+      <div class="form-row full"><div><label>Role</label><select id="roleFilter"><option value="">All</option><option>Technician</option><option>Office</option><option>Manager</option><option>Driver</option></select></div></div>
+      <div class="form-row full"><div><label>Has Vehicle</label><select id="assignFilter"><option value="">All</option><option value="1">Assigned</option><option value="0">Unassigned</option></select></div></div>
+    </aside>
+
+    <main class="content">
+      <section class="panel">
+        <div class="panel-head">Employees</div>
+        <div class="panel-body">
+          <div class="form-row full" style="max-width:320px;"><div><label>Preferred Edit Mode</label><select id="empEditMode"><option value="form">Form</option><option value="inline">Inline</option></select></div></div>
+          <div id="empCards" class="catalog-grid"></div>
+          <div class="actions role-write"><button class="btn primary" onclick="toggleForm(true)">Add Employee</button></div>
+          <div id="empForm" style="display:none;">
+            <div class="form-row"><div><label>Employee Code</label><input id="fCode" /></div><div><label>First Name</label><input id="fFirst" /></div></div>
+            <div class="form-row"><div><label>Last Name</label><input id="fLast" /></div><div><label>Role</label><input id="fRole" placeholder="Technician" /></div></div>
+            <div class="form-row"><div><label>Email</label><input id="fEmail" /></div><div><label>Phone</label><input id="fPhone" /></div></div>
+            <div class="form-row full"><div><label>Assigned Vehicle</label><select id="fVehicleAssign"><option value="">Unassigned</option></select></div></div>
+            <div class="form-row"><div><label>Employee Photo</label><input id="fPhoto" type="file" accept="image/*" /></div><div><label>Photo URL</label><input id="fPhotoUrl" /></div></div>
+            <div id="empPhotoPreview" class="note"></div>
+            <div class="actions role-write"><button class="btn primary" id="saveEmployeeBtn" onclick="saveEmployee()">Save</button><button class="btn" onclick="resetEmployeeForm()">Cancel</button></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Photo</th><th>Code</th><th>Name</th><th>Role</th><th>Department</th><th>Contact</th><th>Vehicle</th><th>Actions</th></tr></thead>
+              <tbody id="empRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+    <footer class="footer">
+    <div class="container">
+      <div class="legal-links">
+        <a href="#">Copyright and Legal</a>
+        <span>|</span>
+        <a href="#">Accessibility</a>
+        <span>|</span>
+        <a href="#">Privacy</a>
+        <span>|</span>
+        <a href="#">Freedom of information</a>
+      </div>
+      <div class="legal-note">Alaa Ad-Din Telecommunication, Stuttgart, Germany. Copyright 2026.</div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    let rows = [];
+    let vehicles = [];
+    let editingEmployeeId = null;
+    let editingInlineEmployeeId = null;
+    let employeeEditMode = localStorage.getItem('employeeEditMode') || 'form';
+    let editingEmployee = null;
+    let uploadedEmployeePhotoDataUrl = '';
+
+    function toggleForm(show) {
+      document.getElementById('empForm').style.display = show ? 'block' : 'none';
+    }
+
+    function focusFirstEditable(fieldIds) {
+      for (const id of fieldIds) {
+        const el = document.getElementById(id);
+        if (!el || el.disabled) continue;
+        el.focus();
+        if (typeof el.select === 'function' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+          el.select();
+        }
+        return;
+      }
+    }
+
+    function render(list) {
+      const showWrite = canWriteRole();
+      const preferInline = employeeEditMode === 'inline';
+      document.getElementById('empCards').innerHTML = list.map((e) => `<article class="catalog-card">
+        <h4>${e.fullName}</h4>
+        ${e.photoUrl ? `<div style="margin-bottom:8px;"><img src="${e.photoUrl}" alt="employee" class="circle-photo lg" /></div>` : ''}
+        <div class="meta">Code: ${e.employeeCode}</div>
+        <div class="meta">Role: ${e.roleName || '-'}</div>
+        <div class="meta">Vehicle: ${e.assignedVehicle || 'Unassigned'}</div>
+        ${showWrite ? `<div class="actions-inline" style="margin-top:8px;"><button class="icon-btn" onclick="${preferInline ? `startInlineEmployeeEdit(${e.id})` : `editEmployee(${e.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn danger" onclick="deleteEmployee(${e.id})">Delete</button></div>` : ''}
+        <div class="price">${e.email || '-'}</div>
+      </article>`).join('');
+
+      document.getElementById('empRows').innerHTML = list.map((e) => `<tr>
+        <td>${e.photoUrl ? `<img src="${e.photoUrl}" alt="employee" class="circle-photo md" />` : '-'}</td>
+        <td>${editingInlineEmployeeId === e.id ? `<input id="inEmpCode-${e.id}" value="${(e.employeeCode || '').replace(/"/g, '&quot;')}" />` : e.employeeCode}</td>
+        <td>${editingInlineEmployeeId === e.id ? `<input id="inEmpFirst-${e.id}" value="${(e.firstName || '').replace(/"/g, '&quot;')}" /><input id="inEmpLast-${e.id}" value="${(e.lastName || '').replace(/"/g, '&quot;')}" style="margin-top:4px;" />` : e.fullName}</td>
+        <td>${editingInlineEmployeeId === e.id ? `<input id="inEmpRole-${e.id}" value="${(e.roleName || '').replace(/"/g, '&quot;')}" />` : e.roleName}</td>
+        <td>${e.department || '-'}</td>
+        <td>${editingInlineEmployeeId === e.id ? `<input id="inEmpEmail-${e.id}" value="${(e.email || '').replace(/"/g, '&quot;')}" /><input id="inEmpPhone-${e.id}" value="${(e.phone || '').replace(/"/g, '&quot;')}" style="margin-top:4px;" />` : `${e.email || '-'}<br>${e.phone || '-'}`}</td>
+        <td>${editingInlineEmployeeId === e.id ? `<select id="inEmpVehicle-${e.id}"><option value="">Unassigned</option>${vehicles.map((v) => `<option value="${v.id}" ${Number(e.assignedVehicleId) === Number(v.id) ? 'selected' : ''}>${v.license_plate} - ${v.make} ${v.model}</option>`).join('')}</select>` : (e.assignedVehicle || '-')}</td>
+        <td>
+          ${showWrite ? (editingInlineEmployeeId === e.id
+            ? `<div class="actions-inline"><button class="icon-btn" onclick="saveInlineEmployee(${e.id})">Save</button><button class="icon-btn subtle" onclick="cancelInlineEmployeeEdit()">Cancel</button><button class="icon-btn subtle" onclick="editEmployee(${e.id})">Edit (Form)</button></div>`
+            : `<div class="actions-inline"><button class="icon-btn" onclick="${preferInline ? `startInlineEmployeeEdit(${e.id})` : `editEmployee(${e.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn subtle" onclick="${preferInline ? `editEmployee(${e.id})` : `startInlineEmployeeEdit(${e.id})`}">${preferInline ? 'Edit (Form)' : 'Edit (Inline)'}</button><button class="icon-btn danger" onclick="deleteEmployee(${e.id})">Delete</button></div>`
+          ) : '-'}
+        </td>
+      </tr>`).join('');
+    }
+
+    function startInlineEmployeeEdit(id) {
+      editingInlineEmployeeId = id;
+      applyFilters();
+    }
+
+    function cancelInlineEmployeeEdit() {
+      editingInlineEmployeeId = null;
+      applyFilters();
+    }
+
+    async function syncEmployeeAssignment(employeeId, selectedVehicleId, currentVehicleId) {
+      if (selectedVehicleId && selectedVehicleId !== currentVehicleId) {
+        const assignRes = await apiFetch('/api/assignments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            vehicleId: selectedVehicleId,
+            employeeId,
+            startDate: new Date().toISOString().slice(0, 10),
+          }),
+        });
+        const assignJson = await readJson(assignRes);
+        if (!assignRes.ok || !assignJson.success) {
+          alert(assignJson.message || 'Employee saved, but vehicle assignment failed');
+        }
+      }
+
+      if (!selectedVehicleId && currentVehicleId) {
+        const clearRes = await apiFetch(`/api/assignments/current/employee/${employeeId}`, {
+          method: 'DELETE',
+        });
+        const clearJson = await readJson(clearRes);
+        if (!clearRes.ok || !clearJson.success) {
+          alert(clearJson.message || 'Employee saved, but unassign failed');
+        }
+      }
+    }
+
+    async function saveInlineEmployee(id) {
+      const current = rows.find((x) => x.id === id);
+      if (!current) return;
+      const payload = {
+        employeeCode: document.getElementById(`inEmpCode-${id}`).value.trim(),
+        firstName: document.getElementById(`inEmpFirst-${id}`).value.trim(),
+        lastName: document.getElementById(`inEmpLast-${id}`).value.trim(),
+        roleName: document.getElementById(`inEmpRole-${id}`).value.trim() || 'Technician',
+        email: document.getElementById(`inEmpEmail-${id}`).value.trim(),
+        phone: document.getElementById(`inEmpPhone-${id}`).value.trim(),
+        department: current.department || 'Field Ops',
+        location: current.location || 'Stuttgart',
+      };
+      const res = await apiFetch(`/api/employees/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save employee');
+        return;
+      }
+      const selectedVehicleRaw = document.getElementById(`inEmpVehicle-${id}`).value;
+      const selectedVehicleId = selectedVehicleRaw ? Number(selectedVehicleRaw) : null;
+      const currentVehicleId = current.assignedVehicleId ? Number(current.assignedVehicleId) : null;
+      await syncEmployeeAssignment(id, selectedVehicleId, currentVehicleId);
+      editingInlineEmployeeId = null;
+      await loadEmployees();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('empSearch').value.toLowerCase();
+      const role = document.getElementById('roleFilter').value.toLowerCase();
+      const hasAssign = document.getElementById('assignFilter').value;
+      const filtered = rows.filter((e) => {
+        const m1 = !q || `${e.fullName} ${e.employeeCode}`.toLowerCase().includes(q);
+        const m2 = !role || (e.roleName || '').toLowerCase().includes(role);
+        const assigned = !!e.assignedVehicle;
+        const m3 = !hasAssign || (hasAssign === '1' ? assigned : !assigned);
+        return m1 && m2 && m3;
+      });
+      render(filtered);
+    }
+
+    async function loadEmployees() {
+      const res = await apiFetch('/api/employees');
+      const json = await readJson(res);
+      if (!res.ok || !json.success) throw new Error('employees load failed');
+      rows = json.data;
+      applyFilters();
+    }
+
+    async function loadVehiclesLookup() {
+      const res = await apiFetch('/api/lookups/vehicles');
+      const json = await readJson(res);
+      if (!res.ok || !json.success) return;
+      vehicles = json.data;
+      document.getElementById('fVehicleAssign').innerHTML = '<option value="">Unassigned</option>' +
+        vehicles.map((v) => `<option value="${v.id}">${v.license_plate} - ${v.make} ${v.model}</option>`).join('');
+    }
+
+    function resetEmployeeForm() {
+      editingEmployeeId = null;
+      editingEmployee = null;
+      document.getElementById('fCode').value = '';
+      document.getElementById('fFirst').value = '';
+      document.getElementById('fLast').value = '';
+      document.getElementById('fRole').value = '';
+      document.getElementById('fEmail').value = '';
+      document.getElementById('fPhone').value = '';
+      document.getElementById('fVehicleAssign').value = '';
+      document.getElementById('fPhoto').value = '';
+      document.getElementById('fPhotoUrl').value = '';
+      uploadedEmployeePhotoDataUrl = '';
+      document.getElementById('empPhotoPreview').innerHTML = '';
+      document.getElementById('saveEmployeeBtn').textContent = 'Save';
+      toggleForm(false);
+    }
+
+    function editEmployee(id) {
+      const e = rows.find((x) => x.id === id);
+      if (!e) return;
+      editingInlineEmployeeId = null;
+      editingEmployeeId = id;
+      editingEmployee = e;
+      const names = (e.fullName || '').split(' ');
+      document.getElementById('fCode').value = e.employeeCode || '';
+      document.getElementById('fFirst').value = e.firstName || names[0] || '';
+      document.getElementById('fLast').value = e.lastName || names.slice(1).join(' ') || '';
+      document.getElementById('fRole').value = e.roleName || '';
+      document.getElementById('fEmail').value = e.email || '';
+      document.getElementById('fPhone').value = e.phone || '';
+      document.getElementById('fVehicleAssign').value = e.assignedVehicleId ? String(e.assignedVehicleId) : '';
+      document.getElementById('fPhotoUrl').value = e.photoUrl || '';
+      uploadedEmployeePhotoDataUrl = '';
+      document.getElementById('empPhotoPreview').innerHTML = e.photoUrl ? `<img src="${e.photoUrl}" alt="employee" class="circle-photo lg" />` : '';
+      document.getElementById('saveEmployeeBtn').textContent = 'Update';
+      toggleForm(true);
+      setTimeout(() => focusFirstEditable(['fCode']), 0);
+    }
+
+    async function deleteEmployee(id) {
+      if (!confirmDelete()) return;
+      const res = await apiFetch(`/api/employees/${id}`, { method: 'DELETE' });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to delete employee');
+        return;
+      }
+      await loadEmployees();
+    }
+
+    async function saveEmployee() {
+      const payload = {
+        employeeCode: document.getElementById('fCode').value.trim(),
+        firstName: document.getElementById('fFirst').value.trim(),
+        lastName: document.getElementById('fLast').value.trim(),
+        roleName: document.getElementById('fRole').value.trim() || 'Technician',
+        email: document.getElementById('fEmail').value.trim(),
+        phone: document.getElementById('fPhone').value.trim(),
+        department: 'Field Ops',
+        location: 'Stuttgart',
+        photoUrl: uploadedEmployeePhotoDataUrl || document.getElementById('fPhotoUrl').value.trim() || null,
+        photo_url: uploadedEmployeePhotoDataUrl || document.getElementById('fPhotoUrl').value.trim() || null,
+      };
+
+      const endpoint = editingEmployeeId ? `/api/employees/${editingEmployeeId}` : '/api/employees';
+      const method = editingEmployeeId ? 'PUT' : 'POST';
+
+      const res = await apiFetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save employee');
+        return;
+      }
+
+      const employeeId = editingEmployeeId || json.data.id;
+      const selectedVehicleRaw = document.getElementById('fVehicleAssign').value;
+      const selectedVehicleId = selectedVehicleRaw ? Number(selectedVehicleRaw) : null;
+      const currentVehicleId = editingEmployee && editingEmployee.assignedVehicleId
+        ? Number(editingEmployee.assignedVehicleId)
+        : null;
+
+      await syncEmployeeAssignment(employeeId, selectedVehicleId, currentVehicleId);
+
+      resetEmployeeForm();
+      await loadEmployees();
+    }
+
+    document.getElementById('empSearch').addEventListener('input', applyFilters);
+    document.getElementById('roleFilter').addEventListener('change', applyFilters);
+    document.getElementById('assignFilter').addEventListener('change', applyFilters);
+    document.getElementById('fPhoto').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        uploadedEmployeePhotoDataUrl = '';
+        return;
+      }
+      try {
+        uploadedEmployeePhotoDataUrl = await processImageFile(file);
+        document.getElementById('empPhotoPreview').innerHTML = `<img src="${uploadedEmployeePhotoDataUrl}" alt="employee" class="circle-photo lg" />`;
+      } catch (_err) {
+        uploadedEmployeePhotoDataUrl = '';
+        alert('Unable to process employee image.');
+      }
+    });
+    document.getElementById('fPhotoUrl').addEventListener('input', (e) => {
+      if (!uploadedEmployeePhotoDataUrl) {
+        const v = e.target.value.trim();
+        document.getElementById('empPhotoPreview').innerHTML = v ? `<img src="${v}" alt="employee" class="circle-photo lg" />` : '';
+      }
+    });
+    document.getElementById('empEditMode').value = employeeEditMode;
+    document.getElementById('empEditMode').addEventListener('change', (e) => {
+      employeeEditMode = e.target.value;
+      localStorage.setItem('employeeEditMode', employeeEditMode);
+      editingInlineEmployeeId = null;
+      applyFilters();
+    });
+
+    Promise.all([loadVehiclesLookup(), loadEmployees()]).catch(() => {
+      document.getElementById('empRows').innerHTML = '<tr><td colspan="7">Unable to load employees.</td></tr>';
+    });
+
+    setInterval(() => {
+      if (!editingEmployeeId && !editingInlineEmployeeId) {
+        Promise.all([loadVehiclesLookup(), loadEmployees()]).catch(() => {});
+      }
+    }, 15000);
+  </script>
+</body>
+</html>
+

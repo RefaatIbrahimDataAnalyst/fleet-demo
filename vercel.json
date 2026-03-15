@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "backend/{src,sql}/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/login",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/fleet-manager",
+      "destination": "/fleet_manager.html"
+    },
+    {
+      "source": "/car-details",
+      "destination": "/car_details.html"
+    },
+    {
+      "source": "/employees",
+      "destination": "/employees.html"
+    },
+    {
+      "source": "/service",
+      "destination": "/service.html"
+    },
+    {
+      "source": "/expenses",
+      "destination": "/expenses.html"
+    },
+    {
+      "source": "/reports",
+      "destination": "/reports.html"
+    },
+    {
+      "source": "/enterprise-dashboard",
+      "destination": "/enterprise_dashboard.html"
+    },
+    {
+      "source": "/gps-tracking",
+      "destination": "/gps_tracking.html"
+    },
+    {
+      "source": "/how-to-use",
+      "destination": "/how_to_use.html"
+    },
+    {
+      "source": "/",
+      "destination": "/login.html"
+    }
+  ]
+}

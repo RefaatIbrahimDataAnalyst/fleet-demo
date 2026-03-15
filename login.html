@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fleet Store Login</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="site-top">
+    <div class="container">
+      <div>Vehicle Fleet Management System</div>
+      <div>Help | My Account</div>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <div class="brand">
+        <div class="brand-mark">VF</div>
+        <div>
+          <h1>Aladdin Fuhrpark - Fleet Web Portal</h1>
+          <p>Stuttgart Operations and Learning Store Style Interface</p>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <input type="text" placeholder="Search this site" />
+        <button class="btn">Search</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="main-nav">
+    <div class="container">
+      <a href="login.html" class="active">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="fleet_manager.html">Product Catalogue</a>
+      <a href="reports.html">Help and Information</a>
+      <a href="how_to_use.html">How To Use</a>
+    </div>
+  </nav>
+
+  <main class="container" style="padding:20px 0;max-width:760px;">
+    <section class="panel">
+      <div class="panel-head">Welcome to Fleet Management Portal</div>
+      <div class="panel-body">
+        <p class="note">Use your account credentials to access fleet records, services, reports, and expenses.</p>
+        <div id="loginError" class="alert" style="display:none;">Invalid username or password.</div>
+        <form id="loginForm">
+          <div class="form-row full">
+            <div>
+              <label>&#128273; Username</label>
+              <input id="username" type="text" required />
+            </div>
+          </div>
+          <div class="form-row full">
+            <div>
+              <label>&#128273; Password</label>
+              <input id="password" type="password" required />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="loginBtn" type="submit">Sign In</button>
+            <button class="btn" type="button" onclick="fillDemo('admin')">Demo Admin</button>
+            <button class="btn" type="button" onclick="fillDemo('manager')">Demo Manager</button>
+            <button class="btn" type="button" onclick="fillDemo('driver')">Demo Driver</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">University-style portal layout adapted for Alaa Fleet. Copyright 2026.</div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const demoUsers = {
+      admin: { user: 'admin', pass: 'admin123' },
+      manager: { user: 'manager', pass: 'manager123' },
+      driver: { user: 'fahrer', pass: 'fahrer123' },
+    };
+
+    function fillDemo(role) {
+      document.getElementById('username').value = demoUsers[role].user;
+      document.getElementById('password').value = demoUsers[role].pass;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const loginBtn = document.getElementById('loginBtn');
+      const loginError = document.getElementById('loginError');
+      loginError.style.display = 'none';
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Signing In...';
+
+      try {
+        const res = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const json = await readJson(res);
+        if (!res.ok || !json.success) throw new Error(json.message || 'Login failed');
+
+        localStorage.setItem('authToken', json.data.token);
+        localStorage.setItem('currentUser', JSON.stringify(json.data.user));
+        window.location.href = 'dashboard.html';
+      } catch (err) {
+        loginError.style.display = 'block';
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>
+

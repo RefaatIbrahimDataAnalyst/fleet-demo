@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicle Detail</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="site-top"><div class="container"><div>Home | Fleet Manager | Vehicle Detail</div><div>Detail View</div></div></div>
+  <header class="site-header"><div class="container"><div class="brand"><div class="brand-mark">VF</div><div><h1>Vehicle Detail Profile</h1><p>Single vehicle history and cost record</p></div></div><div class="search-wrap"><input placeholder="Search by plate" /><button class="btn">Search</button></div></div></header>
+  <nav class="main-nav"><div class="container"><a href="dashboard.html">Dashboard</a><a href="fleet_manager.html">Vehicles</a><a href="employees.html">Employees</a><a href="service.html">Service</a><a href="expenses.html">Expenses</a><a href="reports.html">Reports</a><a href="gps_tracking.html">GPS Tracking</a></div></nav>
+
+  <div class="container page-shell">
+    <aside class="sidebar">
+      <h3>Sections</h3>
+      <ul>
+        <li><a href="#vehicleInfo">Vehicle Info</a></li>
+        <li><a href="#serviceHistory">Service History</a></li>
+        <li><a href="#expenseHistory">Expense History</a></li>
+        <li><a href="#assignmentHistory">Assignments</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+      <section class="panel" id="vehicleInfo">
+        <div class="panel-head">Vehicle Information</div>
+        <div class="panel-body">
+          <div id="vehicleInfoGrid" class="form-row"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="serviceHistory">
+        <div class="panel-head">Service History</div>
+        <div class="panel-body table-wrap"><table><thead><tr><th>Type</th><th>Date</th><th>Mileage</th><th>Cost</th><th>Status</th></tr></thead><tbody id="serviceRows"></tbody></table></div>
+      </section>
+
+      <section class="panel" id="expenseHistory">
+        <div class="panel-head">Expense History</div>
+        <div class="panel-body table-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr></thead><tbody id="expenseRows"></tbody></table></div>
+      </section>
+
+      <section class="panel" id="assignmentHistory">
+        <div class="panel-head">Assignment History</div>
+        <div class="panel-body table-wrap"><table><thead><tr><th>Employee</th><th>Start</th><th>End</th><th>Notes</th></tr></thead><tbody id="assignRows"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+    <footer class="footer">
+    <div class="container">
+      <div class="legal-links">
+        <a href="#">Copyright and Legal</a>
+        <span>|</span>
+        <a href="#">Accessibility</a>
+        <span>|</span>
+        <a href="#">Privacy</a>
+        <span>|</span>
+        <a href="#">Freedom of information</a>
+      </div>
+      <div class="legal-note">Alaa Ad-Din Telecommunication, Stuttgart, Germany. Copyright 2026.</div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    function q(name) {
+      const p = new URLSearchParams(window.location.search);
+      return p.get(name);
+    }
+
+    function infoRow(label, value) {
+      return `<div><label>${label}</label><input value="${value || '-'}" readonly></div>`;
+    }
+
+    async function loadVehicleReport() {
+      const id = q('id') || '1';
+      const res = await apiFetch(`/api/reports/vehicle/${id}`);
+      const json = await readJson(res);
+      if (!res.ok || !json.success) throw new Error('vehicle report failed');
+
+      const v = json.data.vehicle;
+      document.getElementById('vehicleInfoGrid').innerHTML = [
+        infoRow('License Plate', v.licensePlate),
+        infoRow('Make', v.make),
+        infoRow('Model', v.model),
+        infoRow('VIN', v.vin),
+        infoRow('Mileage', Number(v.mileage || 0).toLocaleString('de-DE') + ' km'),
+        infoRow('Status', v.status),
+      ].join('');
+
+      document.getElementById('serviceRows').innerHTML = json.data.services.map((s) => `<tr><td>${s.service_type}</td><td>${s.service_date || '-'}</td><td>${s.mileage_at_service || '-'}</td><td>${s.cost ? Number(s.cost).toLocaleString('de-DE') + ' EUR' : '-'}</td><td>${s.status}</td></tr>`).join('') || '<tr><td colspan="5">No records</td></tr>';
+
+      document.getElementById('expenseRows').innerHTML = json.data.expenses.map((e) => `<tr><td>${e.expense_date}</td><td>${e.category}</td><td>${e.description || '-'}</td><td>${Number(e.amount || 0).toLocaleString('de-DE')} EUR</td></tr>`).join('') || '<tr><td colspan="4">No records</td></tr>';
+
+      document.getElementById('assignRows').innerHTML = json.data.assignments.map((a) => `<tr><td>${a.employee_name}</td><td>${a.start_date}</td><td>${a.end_date || 'Present'}</td><td>${a.notes || '-'}</td></tr>`).join('') || '<tr><td colspan="4">No records</td></tr>';
+    }
+
+    loadVehicleReport().catch(() => {
+      document.getElementById('vehicleInfoGrid').innerHTML = '<div class="alert">Unable to load vehicle data.</div>';
+    });
+  </script>
+</body>
+</html>
+

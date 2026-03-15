@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fleet Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    .dashboard-modern {
+      --ink: #102036;
+      --deep: #081b33;
+      --sky: #e8f1ff;
+      --lime: #39a57a;
+      --amber: #d88a00;
+      --danger: #c53030;
+      --panel: #ffffff;
+      --ring: rgba(15, 76, 129, 0.2);
+      font-family: "Manrope", "Segoe UI", Tahoma, Arial, sans-serif;
+      position: relative;
+      overflow-x: hidden;
+      overflow-y: auto;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 380px at 10% 0%, rgba(16, 78, 140, 0.14), transparent 62%),
+        radial-gradient(900px 280px at 90% -10%, rgba(216, 138, 0, 0.13), transparent 62%),
+        linear-gradient(180deg, #f2f7ff 0%, #edf3fa 100%);
+    }
+
+    .dash-shell {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      animation: rise 500ms ease;
+    }
+
+    .hero-card {
+      border: 1px solid #d5e2f4;
+      border-radius: 16px;
+      padding: 18px;
+      background: linear-gradient(125deg, #0f2f54 0%, #184b82 56%, #2764a0 100%);
+      color: #fff;
+      box-shadow: 0 20px 40px rgba(9, 34, 62, 0.25);
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-title {
+      font-family: "Fraunces", Georgia, "Times New Roman", serif;
+      margin: 0;
+      font-size: clamp(24px, 3.2vw, 36px);
+      line-height: 1.08;
+    }
+
+    .hero-sub {
+      margin: 6px 0 0;
+      font-size: 14px;
+      opacity: 0.95;
+      max-width: 800px;
+    }
+
+    .hero-badges {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hero-badge {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      font-size: 12px;
+      padding: 5px 10px;
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    .dash-grid {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 1.2fr 1fr;
+    }
+
+    .dash-panel {
+      background: var(--panel);
+      border: 1px solid #d9e3ef;
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(13, 41, 73, 0.06);
+      padding: 14px;
+    }
+
+    .dash-panel h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+
+    .filters-grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(5, minmax(120px, 1fr));
+      align-items: end;
+    }
+
+    .slice-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .slice-btn {
+      border: 1px solid #c6d6ea;
+      background: #f7fbff;
+      color: #15406f;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    }
+
+    .slice-btn.active {
+      background: #0f4981;
+      border-color: #0f4981;
+      color: #fff;
+      box-shadow: 0 7px 14px rgba(10, 49, 86, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .kpi-grid-modern {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-modern {
+      border: 1px solid #d8e5f3;
+      border-radius: 12px;
+      padding: 10px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      min-height: 92px;
+      animation: fadeIn 450ms ease both;
+    }
+
+    .kpi-modern .label {
+      color: #46627f;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .kpi-modern .value {
+      margin-top: 6px;
+      color: #0f2f54;
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .kpi-modern .hint {
+      margin-top: 5px;
+      font-size: 11px;
+      color: #6b8099;
+    }
+
+    .decision-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .decision-item {
+      border: 1px solid #d8e3ef;
+      border-left: 5px solid #0f4c81;
+      border-radius: 10px;
+      padding: 10px;
+      background: #fbfdff;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .decision-item.warn { border-left-color: var(--amber); }
+    .decision-item.bad { border-left-color: var(--danger); }
+    .decision-item.good { border-left-color: var(--lime); }
+
+    .decision-title {
+      margin: 0;
+      font-size: 14px;
+      color: #152e4d;
+      font-weight: 800;
+    }
+
+    .decision-copy {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: #5a6f87;
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .chart-card {
+      border: 1px solid #dbe6f3;
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+      min-height: 250px;
+    }
+
+    .chart-card.vehicle-chart {
+      grid-column: 1 / -1;
+      min-height: 360px;
+    }
+
+    .vehicle-chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .vehicle-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .auto-pdf-btn {
+      border: 1px solid #1c5a96;
+      background: linear-gradient(135deg, #1f5f9d 0%, #2d7abf 100%);
+      color: #fff;
+      border-radius: 999px;
+      padding: 7px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(16, 64, 110, 0.22);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+
+    .auto-pdf-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 11px 22px rgba(16, 64, 110, 0.26);
+    }
+
+    .auto-pdf-btn svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    .vehicle-network {
+      position: relative;
+      min-height: 330px;
+      border: 1px solid #dbe6f3;
+      border-radius: 12px;
+      background: radial-gradient(circle at center, #f4f9ff 0%, #eef5fc 40%, #f8fbff 100%);
+      overflow: hidden;
+    }
+
+    .vehicle-network .net-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .vehicle-hub {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 170px;
+      text-align: center;
+      z-index: 2;
+      background: #fff;
+      border: 1px solid #d7e4f2;
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 8px 20px rgba(26, 57, 92, 0.14);
+    }
+
+    .vehicle-hub-photo {
+      width: 100%;
+      height: 90px;
+      object-fit: cover;
+      border-radius: 9px;
+      border: 1px solid #dbe7f4;
+      background: #fff;
+    }
+
+    .vehicle-hub-title {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #13375e;
+      font-weight: 800;
+    }
+
+    .vehicle-hub-meta {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: #5f7893;
+    }
+
+    .op-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      min-width: 130px;
+      max-width: 170px;
+      background: #fff;
+      border: 1px solid #d5e3f2;
+      border-radius: 10px;
+      padding: 6px 8px;
+      z-index: 2;
+      box-shadow: 0 4px 12px rgba(16, 48, 81, 0.09);
+    }
+
+    .op-node .k {
+      font-size: 10px;
+      font-weight: 800;
+      color: #5a7490;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .op-node .v {
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #173a61;
+      line-height: 1.25;
+    }
+
+    .op-node.ok .v { color: #147a4d; }
+    .op-node.warn .v { color: #b56a00; }
+    .op-node.bad .v { color: #b42318; }
+
+    .chart-title {
+      margin: 0 0 8px;
+      color: #16385f;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .donut-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .donut {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: conic-gradient(#53a96f 0deg 180deg, #f0aa43 180deg 250deg, #d95252 250deg 360deg);
+      position: relative;
+      border: 1px solid #d6e1ef;
+    }
+
+    .donut::after {
+      content: "";
+      position: absolute;
+      inset: 23%;
+      background: #fff;
+      border-radius: 50%;
+      border: 1px solid #e3ebf5;
+    }
+
+    .legend {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      color: #425d79;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .bars {
+      display: grid;
+      gap: 8px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 110px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      color: #3f5772;
+    }
+
+    .bar-track {
+      height: 9px;
+      border-radius: 999px;
+      background: #eef4fb;
+      overflow: hidden;
+      border: 1px solid #d9e4f2;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #1c5a96 0%, #5ea2e1 100%);
+      border-radius: inherit;
+    }
+
+    .line-wrap {
+      width: 100%;
+      height: 160px;
+      border: 1px solid #dbe5f1;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #fbfdff 0%, #f3f8fe 100%);
+      padding: 8px;
+    }
+
+    .line-wrap svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .line-caption {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #617a93;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .alert-stream {
+      display: grid;
+      gap: 8px;
+      max-height: 245px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .alert-item {
+      border: 1px solid #d8e2ef;
+      border-radius: 9px;
+      padding: 8px;
+      font-size: 12px;
+      color: #2f4966;
+      background: #fff;
+    }
+
+    .alert-item.bad {
+      border-color: #f3c0c0;
+      background: #fff5f5;
+    }
+
+    .alert-item.warn {
+      border-color: #f2d79f;
+      background: #fffbf2;
+    }
+
+    .empty {
+      border: 1px dashed #c8d7e8;
+      padding: 12px;
+      border-radius: 10px;
+      text-align: center;
+      color: #5f7691;
+      font-size: 12px;
+    }
+
+    .foot-note {
+      font-size: 12px;
+      color: #5a7088;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 1120px) {
+      .dash-grid,
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-card.vehicle-chart {
+        grid-column: auto;
+      }
+
+      .kpi-grid-modern {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .filters-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .kpi-grid-modern,
+      .filters-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .bar-row {
+        grid-template-columns: 84px 1fr auto;
+      }
+
+      .vehicle-network {
+        min-height: 520px;
+      }
+
+      .vehicle-hub {
+        top: 42%;
+      }
+
+      .op-node {
+        max-width: 150px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .kpi-grid-modern,
+      .filters-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-top {
+        align-items: flex-start;
+      }
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(9px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="dashboard-modern">
+  <div class="site-top"><div class="container"><div>Vehicle Fleet Management System</div><div>Stuttgart Operations Centre</div></div></div>
+  <header class="site-header"><div class="container"><div class="brand"><div class="brand-mark">VF</div><div><h1>Aladdin Fuhrpark - Manager Command Dashboard</h1><p>Decisions, compliance, costs, and actions in one adaptive cockpit</p></div></div><div class="search-wrap"><input id="globalSearch" placeholder="Search by plate, make, model, manager note" /><button class="btn" id="searchBtn">Apply</button></div></div></header>
+  <nav class="main-nav"><div class="container"><a href="dashboard.html" class="active">Dashboard</a><a href="fleet_manager.html">Vehicles</a><a href="employees.html">Employees</a><a href="service.html">Service</a><a href="expenses.html">Expenses</a><a href="reports.html">Reports</a><a href="enterprise_dashboard.html">Enterprise</a><a href="gps_tracking.html">GPS Tracking</a></div></nav>
+
+  <div class="container" style="padding:18px 0 24px;">
+    <main class="dash-shell">
+      <section class="hero-card">
+        <div class="hero-top">
+          <div>
+            <h2 class="hero-title">Manager Decision Engine</h2>
+            <p class="hero-sub">Use live slices and dynamic filters to rebalance fleet usage, cut costs, and resolve compliance risks before they become incidents.</p>
+          </div>
+          <a class="btn" href="reports.html" style="background:#fff;border-color:#fff;color:#12375f;font-weight:800;">Open Report Workbench</a>
+        </div>
+        <div class="hero-badges" id="heroBadges"></div>
+      </section>
+
+      <section class="dash-panel">
+        <h3>Live Filters and Decision Slices</h3>
+        <div class="filters-grid">
+          <div>
+            <label for="fltPeriod">Time Window</label>
+            <select id="fltPeriod">
+              <option value="30" selected>Last 30 Days</option>
+              <option value="7">Last 7 Days</option>
+              <option value="90">Last 90 Days</option>
+              <option value="365">Last 12 Months</option>
+              <option value="0">All Time</option>
+            </select>
+          </div>
+          <div>
+            <label for="fltStatus">Vehicle Status</label>
+            <select id="fltStatus"><option value="all">All</option></select>
+          </div>
+          <div>
+            <label for="fltMake">Make</label>
+            <select id="fltMake"><option value="all">All</option></select>
+          </div>
+          <div>
+            <label for="fltSeverity">Alert Severity</label>
+            <select id="fltSeverity">
+              <option value="all">All</option>
+              <option value="Expired">Expired</option>
+              <option value="Expiring Soon">Expiring Soon</option>
+              <option value="Overdue">Overdue</option>
+            </select>
+          </div>
+          <div class="actions" style="margin-bottom:0;">
+            <button class="btn primary" id="applyFiltersBtn">Apply Filters</button>
+            <button class="btn" id="resetFiltersBtn">Reset</button>
+          </div>
+        </div>
+        <div class="slice-wrap">
+          <button class="slice-btn active" data-slice="all">All Decisions</button>
+          <button class="slice-btn" data-slice="operations">Operations</button>
+          <button class="slice-btn" data-slice="finance">Finance</button>
+          <button class="slice-btn" data-slice="compliance">Compliance</button>
+          <button class="slice-btn" data-slice="people">People</button>
+        </div>
+      </section>
+
+      <section class="dash-panel">
+        <h3>Manager KPI Strip</h3>
+        <div class="kpi-grid-modern" id="kpiStrip"></div>
+      </section>
+
+      <section class="dash-grid">
+        <article class="dash-panel">
+          <h3>Decision Recommendations</h3>
+          <div id="decisionList" class="decision-list"></div>
+        </article>
+        <article class="dash-panel">
+          <h3>Alert Feed (Filtered)</h3>
+          <div id="alertsWrap" class="alert-stream"></div>
+        </article>
+      </section>
+
+      <section class="dash-panel">
+        <h3>Analytics Charts</h3>
+        <div class="chart-grid">
+          <article class="chart-card vehicle-chart">
+            <div class="vehicle-chart-head">
+              <h4 class="chart-title" style="margin:0;">Vehicle Operation Radial View</h4>
+              <div class="vehicle-actions">
+                <label for="focusVehicle" style="margin:0;">Vehicle Focus</label>
+                <select id="focusVehicle" style="min-width:220px;"></select>
+                <button class="auto-pdf-btn" id="vehiclePdfBtn" type="button" onclick="generateFocusedVehiclePdf()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M5 11h14l-1.2-3.3A2 2 0 0 0 15.9 6H8.1a2 2 0 0 0-1.9 1.7L5 11zm-.8 2h15.6A2.2 2.2 0 0 1 22 15.2V18a1 1 0 0 1-1 1h-1a2 2 0 1 1-4 0H8a2 2 0 1 1-4 0H3a1 1 0 0 1-1-1v-2.8A2.2 2.2 0 0 1 4.2 13zM7 17a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>
+                  </svg>
+                  Generate Car PDF
+                </button>
+              </div>
+            </div>
+            <div id="vehicleNetworkMap" class="vehicle-network"></div>
+          </article>
+          <article class="chart-card">
+            <h4 class="chart-title">Fleet Status Mix</h4>
+            <div class="donut-wrap">
+              <div class="donut" id="statusDonut"></div>
+              <div class="legend" id="statusLegend"></div>
+            </div>
+          </article>
+          <article class="chart-card">
+            <h4 class="chart-title">Vehicle Distribution by Make</h4>
+            <div id="makeBars" class="bars"></div>
+          </article>
+          <article class="chart-card">
+            <h4 class="chart-title">Expense Category Pressure</h4>
+            <div id="expenseBars" class="bars"></div>
+          </article>
+          <article class="chart-card">
+            <h4 class="chart-title">Monthly Expense Trend</h4>
+            <div class="line-wrap"><svg id="expenseLine"></svg></div>
+            <div class="line-caption"><span id="expenseLineMin">Min: EUR0</span><span id="expenseLineMax">Max: EUR0</span></div>
+          </article>
+          <article class="chart-card">
+            <h4 class="chart-title">Monthly Service Cost Trend</h4>
+            <div class="line-wrap"><svg id="serviceLine"></svg></div>
+            <div class="line-caption"><span id="serviceLineMin">Min: EUR0</span><span id="serviceLineMax">Max: EUR0</span></div>
+          </article>
+          <article class="chart-card">
+            <h4 class="chart-title">Risk Slices</h4>
+            <div id="riskBars" class="bars"></div>
+          </article>
+        </div>
+      </section>
+
+      <div class="foot-note">
+        <span id="recordsMeta">Loading datasets...</span>
+        <span id="updatedAt"></span>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="legal-links">
+        <a href="#">Copyright and Legal</a>
+        <span>|</span>
+        <a href="#">Accessibility</a>
+        <span>|</span>
+        <a href="#">Privacy</a>
+        <span>|</span>
+        <a href="#">Freedom of information</a>
+      </div>
+      <div class="legal-note">Alaa Ad-Din Telecommunication, Stuttgart, Germany. Copyright 2026.</div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const state = {
+      raw: {
+        vehicles: [],
+        assignments: [],
+        employees: [],
+        services: [],
+        expenses: [],
+        alerts: [],
+        tuv: [],
+        insurance: []
+      },
+      filters: {
+        period: 30,
+        status: 'all',
+        make: 'all',
+        severity: 'all',
+        search: '',
+        slice: 'all',
+        focusVehicleId: null
+      }
+    };
+
+    function num(v) {
+      return Number(v || 0);
+    }
+
+    function money(v) {
+      return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(num(v));
+    }
+
+    function toDate(value) {
+      if (!value) return null;
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function daysAgo(days) {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+
+    function inPeriod(value, days) {
+      if (!days || days <= 0) return true;
+      const d = toDate(value);
+      if (!d) return false;
+      return d >= daysAgo(days);
+    }
+
+    function daysToTuvExpiry(expiryDate) {
+      const d = toDate(expiryDate);
+      if (!d) return null;
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      d.setHours(0, 0, 0, 0);
+      return Math.floor((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    function tuvMetaByExpiry(expiryDate) {
+      const days = daysToTuvExpiry(expiryDate);
+      if (days === null) return { label: 'Expired', css: 'bad', icon: '■', daysRemaining: '-' };
+      if (days < 0) return { label: 'Expired', css: 'bad', icon: '■', daysRemaining: days };
+      if (days <= 30) return { label: 'Expiring', css: 'warn', icon: '▲', daysRemaining: days };
+      return { label: 'Valid', css: 'ok', icon: '●', daysRemaining: days };
+    }
+
+    function normalizeStatus(s) {
+      const v = String(s || '').trim().toLowerCase();
+      if (!v) return 'Unknown';
+      if (v === 'active') return 'Active';
+      if (v === 'in service' || v === 'in_service') return 'In Service';
+      if (v === 'out of service' || v === 'out_of_service') return 'Out of Service';
+      return String(s);
+    }
+
+    function monthBucketLabel(date) {
+      const d = toDate(date);
+      if (!d) return null;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function buildRecentMonths(count) {
+      const labels = [];
+      const now = new Date();
+      for (let i = count - 1; i >= 0; i -= 1) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        labels.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+      }
+      return labels;
+    }
+
+    function sumBy(list, getValue) {
+      return list.reduce((acc, item) => acc + num(getValue(item)), 0);
+    }
+
+    function groupCount(list, getKey) {
+      const out = {};
+      list.forEach((item) => {
+        const k = getKey(item) || 'Unknown';
+        out[k] = (out[k] || 0) + 1;
+      });
+      return out;
+    }
+
+    function groupSum(list, getKey, getValue) {
+      const out = {};
+      list.forEach((item) => {
+        const k = getKey(item) || 'Unknown';
+        out[k] = (out[k] || 0) + num(getValue(item));
+      });
+      return out;
+    }
+
+    function topEntries(obj, max = 6) {
+      return Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, max);
+    }
+
+    function createLineSeries(rows, dateKey, valueKey, monthCount = 6) {
+      const labels = buildRecentMonths(monthCount);
+      const seed = Object.fromEntries(labels.map((m) => [m, 0]));
+      rows.forEach((row) => {
+        const month = monthBucketLabel(row[dateKey]);
+        if (month && seed[month] !== undefined) {
+          seed[month] += num(row[valueKey]);
+        }
+      });
+      return labels.map((m) => ({ label: m, value: seed[m] || 0 }));
+    }
+
+    function toPolylinePoints(values, width, height, pad = 14) {
+      if (!values.length) return '';
+      const max = Math.max(...values, 1);
+      const min = Math.min(...values, 0);
+      const range = Math.max(max - min, 1);
+      const stepX = (width - pad * 2) / Math.max(values.length - 1, 1);
+      return values
+        .map((v, i) => {
+          const x = pad + i * stepX;
+          const y = height - pad - ((v - min) / range) * (height - pad * 2);
+          return `${x},${y}`;
+        })
+        .join(' ');
+    }
+
+    function renderBars(hostId, entries, valueFormatter) {
+      const host = document.getElementById(hostId);
+      if (!entries.length) {
+        host.innerHTML = '<div class="empty">No data in current slice.</div>';
+        return;
+      }
+      const max = Math.max(...entries.map(([, value]) => value), 1);
+      host.innerHTML = entries
+        .map(([label, value]) => `
+          <div class="bar-row">
+            <div>${label}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (value / max) * 100)}%;"></div></div>
+            <strong>${valueFormatter(value)}</strong>
+          </div>
+        `)
+        .join('');
+    }
+
+    function renderLine(svgId, minId, maxId, series, color) {
+      const svg = document.getElementById(svgId);
+      const width = 430;
+      const height = 150;
+      const vals = series.map((r) => num(r.value));
+      const points = toPolylinePoints(vals, width, height);
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      if (!points) {
+        svg.innerHTML = '';
+        document.getElementById(minId).textContent = 'Min: EUR0';
+        document.getElementById(maxId).textContent = 'Max: EUR0';
+        return;
+      }
+
+      const xStep = (width - 28) / Math.max(vals.length - 1, 1);
+      const markers = vals
+        .map((v, i) => {
+          const x = 14 + (i * xStep);
+          const y = points.split(' ')[i].split(',')[1];
+          return `<circle cx="${x}" cy="${y}" r="2.8" fill="${color}"></circle>`;
+        })
+        .join('');
+
+      svg.innerHTML = `
+        <polyline points="${points}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        ${markers}
+      `;
+
+      const max = Math.max(...vals);
+      const min = Math.min(...vals);
+      document.getElementById(minId).textContent = `Min: ${money(min)}`;
+      document.getElementById(maxId).textContent = `Max: ${money(max)}`;
+    }
+
+    function renderDonut(statusCounts) {
+      const donut = document.getElementById('statusDonut');
+      const legend = document.getElementById('statusLegend');
+      const entries = [
+        ['Active', statusCounts['Active'] || 0, '#53a96f'],
+        ['In Service', statusCounts['In Service'] || 0, '#f0aa43'],
+        ['Out of Service', statusCounts['Out of Service'] || 0, '#d95252'],
+        ['Other', Math.max(0, Object.entries(statusCounts).reduce((acc, [k, v]) => {
+          if (k === 'Active' || k === 'In Service' || k === 'Out of Service') return acc;
+          return acc + v;
+        }, 0), 0), '#8a9cb2']
+      ];
+      const total = entries.reduce((acc, [, v]) => acc + v, 0) || 1;
+      let cursor = 0;
+      const slices = entries
+        .filter(([, v]) => v > 0)
+        .map(([, v, color]) => {
+          const start = Math.round((cursor / total) * 360);
+          cursor += v;
+          const end = Math.round((cursor / total) * 360);
+          return `${color} ${start}deg ${end}deg`;
+        });
+      donut.style.background = `conic-gradient(${slices.join(', ') || '#dfe8f3 0deg 360deg'})`;
+
+      legend.innerHTML = entries
+        .filter(([, v]) => v > 0)
+        .map(([label, value, color]) => `<div class="legend-row"><span class="dot" style="background:${color};"></span><span>${label}: <strong>${value}</strong></span></div>`)
+        .join('') || '<div class="empty">No status data</div>';
+    }
+
+    function renderKpis(vm) {
+      const kpiStrip = document.getElementById('kpiStrip');
+      const cards = [
+        { label: 'Vehicles In Scope', value: vm.totalVehicles.toLocaleString('en-GB'), hint: `${vm.activeVehicles.toLocaleString('en-GB')} active units` },
+        { label: 'Utilization', value: `${vm.utilization}%`, hint: `${vm.assignedVehicles.toLocaleString('en-GB')} currently assigned` },
+        { label: 'Monthly Burn (Avg)', value: money(vm.avgMonthlyExpense), hint: 'From expenses in selected period' },
+        { label: 'Service Cost', value: money(vm.totalServiceCost), hint: `${vm.serviceEvents.toLocaleString('en-GB')} service events` },
+        { label: 'Compliance Risk', value: vm.complianceRisk.toLocaleString('en-GB'), hint: 'Expired or expiring TUV records' },
+        { label: 'People Coverage', value: `${vm.peopleCoverage}%`, hint: `${vm.drivers.toLocaleString('en-GB')} active drivers available` }
+      ];
+      kpiStrip.innerHTML = cards.map((c, i) => `
+        <div class="kpi-modern" style="animation-delay:${i * 45}ms">
+          <div class="label">${c.label}</div>
+          <div class="value">${c.value}</div>
+          <div class="hint">${c.hint}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderDecisions(vm) {
+      const rows = [];
+      if (vm.complianceRisk > 0) {
+        rows.push({
+          level: 'bad',
+          title: 'Run immediate TUV intervention plan',
+          copy: `${vm.expiredTuv} expired and ${vm.expiringTuv} expiring vehicles are exposed. Prioritize booking by severity and dispatch impact.`,
+          href: 'reports.html'
+        });
+      }
+      if (vm.unassignedVehicles > 0) {
+        rows.push({
+          level: 'warn',
+          title: 'Rebalance assignment pool',
+          copy: `${vm.unassignedVehicles} vehicles are idle while ${vm.drivers} drivers are available. Reduce idle percentage and improve utilization.`,
+          href: 'employees.html'
+        });
+      }
+      if (vm.expenseGrowthPct > 12) {
+        rows.push({
+          level: 'warn',
+          title: 'Expense growth exceeds target corridor',
+          copy: `Expense trend is up ${vm.expenseGrowthPct}% compared to the previous period. Audit top categories and high-cost vehicles.`,
+          href: 'expenses.html'
+        });
+      }
+      if (vm.serviceOverdue > 0) {
+        rows.push({
+          level: 'bad',
+          title: 'Resolve overdue service backlog',
+          copy: `${vm.serviceOverdue} service items are overdue. Schedule all critical maintenance to reduce downtime risk.`,
+          href: 'service.html'
+        });
+      }
+      if (!rows.length) {
+        rows.push({
+          level: 'good',
+          title: 'Operational corridor healthy',
+          copy: 'No major risk spikes detected in this slice. Continue with optimization and preventive actions.',
+          href: 'fleet_manager.html'
+        });
+      }
+
+      const filtered = rows.filter((r) => {
+        const s = state.filters.slice;
+        if (s === 'all') return true;
+        if (s === 'compliance') return r.title.toLowerCase().includes('tuv') || r.title.toLowerCase().includes('compliance');
+        if (s === 'finance') return r.title.toLowerCase().includes('expense');
+        if (s === 'operations') return r.title.toLowerCase().includes('service') || r.title.toLowerCase().includes('assignment') || r.title.toLowerCase().includes('rebalance');
+        if (s === 'people') return r.title.toLowerCase().includes('assignment') || r.copy.toLowerCase().includes('drivers');
+        return true;
+      });
+
+      document.getElementById('decisionList').innerHTML = filtered.map((r) => `
+        <article class="decision-item ${r.level}">
+          <div>
+            <p class="decision-title">${r.title}</p>
+            <p class="decision-copy">${r.copy}</p>
+          </div>
+          <a class="btn" href="${r.href}">Open</a>
+        </article>
+      `).join('');
+    }
+
+    function renderAlerts(alerts) {
+      const wrap = document.getElementById('alertsWrap');
+      if (!alerts.length) {
+        wrap.innerHTML = '<div class="empty">No alerts in current filter scope.</div>';
+        return;
+      }
+      wrap.innerHTML = alerts.slice(0, 12).map((a) => {
+        const s = String(a.severity || 'Info');
+        const cl = (s === 'Expired' || s === 'Overdue') ? 'bad' : (s === 'Expiring Soon' ? 'warn' : '');
+        return `<div class="alert-item ${cl}"><strong>${a.alert_type || 'Alert'}</strong> - ${a.license_plate || '-'} - ${s}</div>`;
+      }).join('');
+    }
+
+    function fillSelect(selectId, values, labelFn) {
+      const sel = document.getElementById(selectId);
+      const current = sel.value;
+      const opts = ['<option value="all">All</option>'].concat(values.map((v) => `<option value="${v}">${labelFn ? labelFn(v) : v}</option>`));
+      sel.innerHTML = opts.join('');
+      sel.value = values.includes(current) ? current : 'all';
+    }
+
+    function deriveModel() {
+      const f = state.filters;
+      const vehicles = state.raw.vehicles.filter((v) => {
+        const status = normalizeStatus(v.status);
+        const make = String(v.make || 'Unknown');
+        const searchBase = `${v.license_plate || ''} ${v.make || ''} ${v.model || ''}`.toLowerCase();
+        if (f.status !== 'all' && status !== f.status) return false;
+        if (f.make !== 'all' && make !== f.make) return false;
+        if (f.search && !searchBase.includes(f.search)) return false;
+        return true;
+      });
+
+      const vehicleIds = new Set(vehicles.map((v) => Number(v.id)));
+
+      const expenses = state.raw.expenses.filter((e) => {
+        if (!vehicleIds.has(Number(e.vehicle_id))) return false;
+        return inPeriod(e.expense_date || e.date, f.period);
+      });
+
+      const services = state.raw.services.filter((s) => {
+        if (!vehicleIds.has(Number(s.vehicle_id))) return false;
+        return inPeriod(s.service_date || s.date, f.period);
+      });
+
+      const assignments = state.raw.assignments.filter((a) => vehicleIds.has(Number(a.vehicle_id)));
+      const activeAssignments = assignments.filter((a) => !a.end_date);
+
+      const alerts = state.raw.alerts.filter((a) => {
+        const plate = String(a.license_plate || '');
+        const inScope = vehicles.some((v) => String(v.license_plate || '') === plate);
+        if (!inScope) return false;
+        if (f.severity !== 'all' && String(a.severity || '') !== f.severity) return false;
+        return true;
+      });
+
+      const tuv = state.raw.tuv.filter((t) => vehicles.some((v) => String(v.license_plate || '') === String(t.license_plate || '')));
+      const insurance = state.raw.insurance.filter((i) => vehicleIds.has(Number(i.vehicle_id)));
+
+      const totalVehicles = vehicles.length;
+      const activeVehicles = vehicles.filter((v) => normalizeStatus(v.status) === 'Active').length;
+      const assignedVehicles = new Set(activeAssignments.map((a) => Number(a.vehicle_id))).size;
+      const unassignedVehicles = Math.max(totalVehicles - assignedVehicles, 0);
+      const drivers = state.raw.employees.filter((e) => {
+        const role = String(e.role || '').toLowerCase();
+        return role.includes('driver') || role.includes('fahrer');
+      }).length;
+
+      const expenseTotal = sumBy(expenses, (e) => e.amount);
+      const serviceTotal = sumBy(services, (s) => s.cost);
+
+      const expenseSeries = createLineSeries(expenses, 'expense_date', 'amount');
+      const serviceSeries = createLineSeries(services, 'service_date', 'cost');
+      const latest = expenseSeries.slice(-3).reduce((a, r) => a + r.value, 0);
+      const previous = expenseSeries.slice(0, 3).reduce((a, r) => a + r.value, 0);
+      const expenseGrowthPct = previous > 0 ? Math.round(((latest - previous) / previous) * 100) : (latest > 0 ? 100 : 0);
+
+      const expiredTuv = tuv.filter((t) => tuvMetaByExpiry(t.expiry_date).label === 'Expired').length;
+      const expiringTuv = tuv.filter((t) => tuvMetaByExpiry(t.expiry_date).label === 'Expiring').length;
+      const complianceRisk = expiredTuv + expiringTuv;
+
+      const serviceOverdue = alerts.filter((a) => String(a.alert_type || '').toLowerCase().includes('service') && String(a.severity || '') === 'Overdue').length;
+
+      const statusCounts = groupCount(vehicles, (v) => normalizeStatus(v.status));
+      const makeCounts = groupCount(vehicles, (v) => v.make || 'Unknown');
+      const expenseByCategory = groupSum(expenses, (e) => e.category || 'Other', (e) => e.amount);
+      const riskSlices = {
+        'Expired TUV': expiredTuv,
+        'Expiring TUV': expiringTuv,
+        'Overdue Service': serviceOverdue,
+        'Insurance Near End': insurance.filter((i) => {
+          const d = toDate(i.end_date);
+          if (!d) return false;
+          const now = new Date();
+          const in45 = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
+          return d >= now && d <= in45;
+        }).length
+      };
+
+      return {
+        vehicles,
+        expenses,
+        services,
+        alerts,
+        totalVehicles,
+        activeVehicles,
+        assignedVehicles,
+        unassignedVehicles,
+        utilization: totalVehicles ? Math.round((assignedVehicles / totalVehicles) * 100) : 0,
+        peopleCoverage: drivers ? Math.min(100, Math.round((assignedVehicles / Math.max(drivers, 1)) * 100)) : 0,
+        drivers,
+        totalServiceCost: serviceTotal,
+        serviceEvents: services.length,
+        totalExpense: expenseTotal,
+        avgMonthlyExpense: expenseSeries.reduce((a, r) => a + r.value, 0) / Math.max(expenseSeries.length, 1),
+        expenseSeries,
+        serviceSeries,
+        expenseGrowthPct,
+        complianceRisk,
+        expiredTuv,
+        expiringTuv,
+        serviceOverdue,
+        statusCounts,
+        makeCounts,
+        expenseByCategory,
+        riskSlices
+      };
+    }
+
+    function syncFocusVehicleSelector(vehicles) {
+      const sel = document.getElementById('focusVehicle');
+      if (!sel) return;
+      const previous = state.filters.focusVehicleId ? String(state.filters.focusVehicleId) : '';
+      sel.innerHTML = vehicles.length
+        ? vehicles.map((v) => `<option value="${v.id}">${v.license_plate} - ${v.make} ${v.model}</option>`).join('')
+        : '<option value="">No vehicles</option>';
+      if (!vehicles.length) {
+        state.filters.focusVehicleId = null;
+        return;
+      }
+      const hasPrevious = vehicles.some((v) => String(v.id) === previous);
+      const nextId = hasPrevious ? previous : String(vehicles[0].id);
+      sel.value = nextId;
+      state.filters.focusVehicleId = Number(nextId);
+    }
+
+    function renderVehicleNetwork(vm) {
+      const host = document.getElementById('vehicleNetworkMap');
+      if (!host) return;
+      if (!vm.vehicles.length) {
+        host.innerHTML = '<div class="empty" style="margin:16px;">No vehicles available in this filter scope.</div>';
+        return;
+      }
+
+      const selectedId = Number(state.filters.focusVehicleId || vm.vehicles[0].id);
+      const vehicle = vm.vehicles.find((v) => Number(v.id) === selectedId) || vm.vehicles[0];
+      state.filters.focusVehicleId = Number(vehicle.id);
+
+      const plate = vehicle.license_plate || '-';
+      const makeModel = `${vehicle.make || '-'} ${vehicle.model || ''}`.trim();
+      const photo = vehicle.photo_url || 'assets/images/cars/skoda-ocative-2025.jpg';
+      const owner = vehicle.owner_company || 'N/A';
+      const status = normalizeStatus(vehicle.status);
+      const mileage = Number(vehicle.mileage || 0).toLocaleString('en-GB');
+
+      const activeAssignment = state.raw.assignments.find((a) => Number(a.vehicle_id) === Number(vehicle.id) && !a.end_date);
+      const driverName = activeAssignment ? (activeAssignment.employee_name || activeAssignment.employee || 'Assigned') : 'Unassigned';
+
+      const vehicleServices = vm.services.filter((s) => Number(s.vehicle_id) === Number(vehicle.id));
+      const vehicleExpenses = vm.expenses.filter((e) => Number(e.vehicle_id) === Number(vehicle.id));
+      const lastService = vehicleServices
+        .map((s) => s.service_date || s.date)
+        .filter(Boolean)
+        .sort()
+        .slice(-1)[0] || '-';
+
+      const tuvRow = state.raw.tuv.find((t) => String(t.license_plate || '') === String(plate));
+      const tuvMeta = tuvMetaByExpiry(tuvRow ? tuvRow.expiry_date : null);
+      const alertsCount = vm.alerts.filter((a) => String(a.license_plate || '') === String(plate)).length;
+
+      const opNodes = [
+        { key: 'Status', value: status, x: 50, y: 12, css: status === 'Active' ? 'ok' : (status === 'Out of Service' ? 'bad' : 'warn') },
+        { key: 'Mileage', value: `${mileage} km`, x: 80, y: 22, css: '' },
+        { key: 'Driver', value: driverName, x: 88, y: 50, css: driverName === 'Unassigned' ? 'warn' : 'ok' },
+        { key: 'TUV', value: `${tuvMeta.icon} ${tuvMeta.label}${tuvMeta.daysRemaining === '-' ? '' : ` (${tuvMeta.daysRemaining}d)`}`, x: 80, y: 78, css: tuvMeta.css },
+        { key: 'Costs', value: money(vehicleExpenses.reduce((acc, r) => acc + num(r.amount), 0)), x: 50, y: 88, css: '' },
+        { key: 'Service', value: lastService === '-' ? 'No records' : `Last ${lastService}`, x: 20, y: 78, css: '' },
+        { key: 'Alerts', value: `${alertsCount} open`, x: 12, y: 50, css: alertsCount > 0 ? 'warn' : 'ok' },
+        { key: 'Owner', value: owner, x: 20, y: 22, css: '' }
+      ];
+
+      const lineSvg = `<svg class="net-lines" viewBox="0 0 100 100" preserveAspectRatio="none">${opNodes.map((n) => `<line x1="50" y1="50" x2="${n.x}" y2="${n.y}" stroke="#8fb0d1" stroke-width="0.35" />`).join('')}</svg>`;
+      host.innerHTML = `
+        ${lineSvg}
+        <div class="vehicle-hub">
+          <img src="${photo}" alt="${plate}" class="vehicle-hub-photo" />
+          <div class="vehicle-hub-title">${plate}</div>
+          <div class="vehicle-hub-meta">${makeModel}</div>
+          <div class="vehicle-hub-meta">Owner: ${owner}</div>
+        </div>
+        ${opNodes.map((n) => `<div class="op-node ${n.css}" style="left:${n.x}%; top:${n.y}%;"><div class="k">${n.key}</div><div class="v">${n.value}</div></div>`).join('')}
+      `;
+    }
+
+    function focusedVehicleSnapshot() {
+      const vm = deriveModel();
+      if (!vm.vehicles.length) return null;
+
+      const selectedId = Number(state.filters.focusVehicleId || vm.vehicles[0].id);
+      const vehicle = vm.vehicles.find((v) => Number(v.id) === selectedId) || vm.vehicles[0];
+      const plate = vehicle.license_plate || '-';
+
+      const assignment = state.raw.assignments.find((a) => Number(a.vehicle_id) === Number(vehicle.id) && !a.end_date) || null;
+      const services = vm.services.filter((s) => Number(s.vehicle_id) === Number(vehicle.id));
+      const expenses = vm.expenses.filter((e) => Number(e.vehicle_id) === Number(vehicle.id));
+      const alerts = vm.alerts.filter((a) => String(a.license_plate || '') === String(plate));
+      const insurance = state.raw.insurance.find((i) => Number(i.vehicle_id) === Number(vehicle.id)) || null;
+      const tuvRow = state.raw.tuv.find((t) => String(t.license_plate || '') === String(plate)) || null;
+      const tuvMeta = tuvMetaByExpiry(tuvRow ? tuvRow.expiry_date : null);
+
+      return {
+        vehicle,
+        assignment,
+        services,
+        expenses,
+        alerts,
+        insurance,
+        tuvRow,
+        tuvMeta
+      };
+    }
+
+    function generateFocusedVehiclePdf() {
+      if (!(window.jspdf && window.jspdf.jsPDF)) {
+        alert('PDF library is unavailable. Please reload and try again.');
+        return;
+      }
+
+      const snap = focusedVehicleSnapshot();
+      if (!snap) {
+        alert('No vehicle available in the current filter scope.');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 38;
+      const rowGap = 14;
+      const generatedAt = new Date().toLocaleString('en-GB');
+      const plate = snap.vehicle.license_plate || 'vehicle';
+      let y = 72;
+
+      const writeText = (text, x, yy, maxWidth) => {
+        const lines = doc.splitTextToSize(String(text ?? '-'), maxWidth);
+        doc.text(lines, x, yy);
+        return lines.length * rowGap;
+      };
+
+      const ensureSpace = (needed) => {
+        if (y + needed <= pageHeight - 66) return;
+        doc.addPage();
+        y = 56;
+      };
+
+      const drawHeader = () => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.setTextColor(16, 47, 84);
+        doc.text('Vehicle Detailed Report', margin, 34);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(71, 84, 103);
+        doc.text(`Generated: ${generatedAt}`, pageWidth - margin - 170, 34);
+        doc.setLineWidth(0.8);
+        doc.setDrawColor(206, 219, 234);
+        doc.line(margin, 42, pageWidth - margin, 42);
+      };
+
+      const drawFooter = (page, total) => {
+        doc.setLineWidth(0.5);
+        doc.setDrawColor(206, 219, 234);
+        doc.line(margin, pageHeight - 34, pageWidth - margin, pageHeight - 34);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(102, 112, 133);
+        doc.text('Aladdin Fleet Dashboard', margin, pageHeight - 20);
+        doc.text(`Page ${page} of ${total}`, pageWidth - margin - 58, pageHeight - 20);
+      };
+
+      const drawSection = (title) => {
+        ensureSpace(24);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(20, 61, 103);
+        doc.text(title, margin, y);
+        y += 6;
+        doc.setDrawColor(221, 230, 240);
+        doc.line(margin, y, pageWidth - margin, y);
+        y += 14;
+      };
+
+      const drawKeyValue = (key, value, opts = {}) => {
+        ensureSpace(24);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(58, 74, 94);
+        doc.text(`${key}:`, margin, y);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(24, 39, 58);
+        if (opts.color) {
+          doc.setTextColor(opts.color[0], opts.color[1], opts.color[2]);
+        }
+        const used = writeText(value, margin + 128, y, pageWidth - margin - 128 - margin);
+        if (opts.color) {
+          doc.setTextColor(24, 39, 58);
+        }
+        y += Math.max(rowGap, used);
+      };
+
+      drawHeader();
+
+      drawSection('Vehicle Master Data');
+      drawKeyValue('Plate', snap.vehicle.license_plate || '-');
+      drawKeyValue('Make / Model', `${snap.vehicle.make || '-'} ${snap.vehicle.model || ''}`.trim());
+      drawKeyValue('VIN', snap.vehicle.vin || '-');
+      drawKeyValue('Status', normalizeStatus(snap.vehicle.status));
+      drawKeyValue('Mileage', `${Number(snap.vehicle.mileage || 0).toLocaleString('en-GB')} km`);
+      drawKeyValue('Owner Company', snap.vehicle.owner_company || '-');
+      drawKeyValue('Reseller', snap.vehicle.reseller_name || snap.vehicle.reseller_id || '-');
+
+      drawSection('Compliance and Insurance');
+      const tuvColor = snap.tuvMeta.label === 'Expired'
+        ? [220, 38, 38]
+        : (snap.tuvMeta.label === 'Expiring' ? [249, 115, 22] : [21, 128, 61]);
+      drawKeyValue('TUV Status', `${snap.tuvMeta.label}${snap.tuvMeta.daysRemaining === '-' ? '' : ` (${snap.tuvMeta.daysRemaining} days)`}`, { color: tuvColor });
+      drawKeyValue('TUV Expiry Date', snap.tuvRow ? (snap.tuvRow.expiry_date || '-') : '-');
+      drawKeyValue('Insurance Number', snap.insurance ? (snap.insurance.policy_number || '-') : '-');
+      drawKeyValue('Insurance Provider', snap.insurance ? (snap.insurance.insurance_provider || '-') : '-');
+      drawKeyValue('Insurance Start', snap.insurance ? (snap.insurance.start_date || '-') : '-');
+      drawKeyValue('Insurance End', snap.insurance ? (snap.insurance.end_date || '-') : '-');
+
+      drawSection('Current Assignment');
+      drawKeyValue('Driver', snap.assignment ? (snap.assignment.employee_name || snap.assignment.employee || '-') : 'Unassigned');
+      drawKeyValue('Assignment Start', snap.assignment ? (snap.assignment.start_date || '-') : '-');
+      drawKeyValue('Notes', snap.assignment ? (snap.assignment.notes || '-') : '-');
+
+      drawSection('Operational Summary');
+      drawKeyValue('Service Records (scope)', String(snap.services.length));
+      drawKeyValue('Expense Records (scope)', String(snap.expenses.length));
+      drawKeyValue('Open Alerts (scope)', String(snap.alerts.length));
+      drawKeyValue('Total Service Cost (scope)', money(snap.services.reduce((acc, r) => acc + num(r.cost), 0)));
+      drawKeyValue('Total Expenses (scope)', money(snap.expenses.reduce((acc, r) => acc + num(r.amount), 0)));
+
+      drawSection('Recent Service Entries');
+      if (!snap.services.length) {
+        drawKeyValue('Info', 'No service records in this scope.');
+      } else {
+        snap.services.slice().sort((a, b) => String(b.service_date || '').localeCompare(String(a.service_date || ''))).slice(0, 8).forEach((s, idx) => {
+          drawKeyValue(`Service ${idx + 1}`, `${s.service_date || '-'} | ${s.service_type || '-'} | ${money(s.cost || 0)}`);
+        });
+      }
+
+      drawSection('Recent Expense Entries');
+      if (!snap.expenses.length) {
+        drawKeyValue('Info', 'No expense records in this scope.');
+      } else {
+        snap.expenses.slice().sort((a, b) => String(b.expense_date || '').localeCompare(String(a.expense_date || ''))).slice(0, 10).forEach((e, idx) => {
+          drawKeyValue(`Expense ${idx + 1}`, `${e.expense_date || '-'} | ${e.category || 'Other'} | ${money(e.amount || 0)} | ${e.description || '-'}`);
+        });
+      }
+
+      drawSection('Open Alert Entries');
+      if (!snap.alerts.length) {
+        drawKeyValue('Info', 'No alerts in this scope.');
+      } else {
+        snap.alerts.slice(0, 10).forEach((a, idx) => {
+          drawKeyValue(`Alert ${idx + 1}`, `${a.alert_type || 'Alert'} | ${a.severity || 'Info'} | ${a.created_at || a.date || '-'}`);
+        });
+      }
+
+      const totalPages = doc.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p += 1) {
+        doc.setPage(p);
+        drawFooter(p, totalPages);
+      }
+
+      const safePlate = String(plate).replace(/[^a-zA-Z0-9_-]/g, '_');
+      doc.save(`vehicle_${safePlate}_report_${new Date().toISOString().slice(0, 10)}.pdf`);
+    }
+
+    function renderDashboard() {
+      const vm = deriveModel();
+      syncFocusVehicleSelector(vm.vehicles);
+
+      renderKpis(vm);
+      renderDecisions(vm);
+      renderAlerts(vm.alerts);
+      renderVehicleNetwork(vm);
+
+      renderDonut(vm.statusCounts);
+      renderBars('makeBars', topEntries(vm.makeCounts, 7), (v) => Number(v).toLocaleString('en-GB'));
+      renderBars('expenseBars', topEntries(vm.expenseByCategory, 7), (v) => money(v));
+      renderBars('riskBars', topEntries(vm.riskSlices, 6), (v) => Number(v).toLocaleString('en-GB'));
+
+      renderLine('expenseLine', 'expenseLineMin', 'expenseLineMax', vm.expenseSeries, '#1e649f');
+      renderLine('serviceLine', 'serviceLineMin', 'serviceLineMax', vm.serviceSeries, '#bf6f00');
+
+      document.getElementById('recordsMeta').textContent =
+        `Scope: ${vm.totalVehicles} vehicles, ${vm.expenses.length} expenses, ${vm.services.length} service records, ${vm.alerts.length} alerts.`;
+      document.getElementById('updatedAt').textContent = `Updated ${new Date().toLocaleString('en-GB')}`;
+
+      const badgeData = [
+        `Slice: ${state.filters.slice}`,
+        `Window: ${state.filters.period === 0 ? 'All time' : `${state.filters.period} days`}`,
+        `Status: ${state.filters.status}`,
+        `Make: ${state.filters.make}`,
+        `Severity: ${state.filters.severity}`
+      ];
+      document.getElementById('heroBadges').innerHTML = badgeData.map((b) => `<span class="hero-badge">${b}</span>`).join('');
+    }
+
+    function bindUi() {
+      document.getElementById('applyFiltersBtn').addEventListener('click', () => {
+        state.filters.period = Number(document.getElementById('fltPeriod').value || 30);
+        state.filters.status = document.getElementById('fltStatus').value;
+        state.filters.make = document.getElementById('fltMake').value;
+        state.filters.severity = document.getElementById('fltSeverity').value;
+        state.filters.search = String(document.getElementById('globalSearch').value || '').trim().toLowerCase();
+        renderDashboard();
+      });
+
+      document.getElementById('searchBtn').addEventListener('click', () => {
+        state.filters.search = String(document.getElementById('globalSearch').value || '').trim().toLowerCase();
+        renderDashboard();
+      });
+
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        document.getElementById('fltPeriod').value = '30';
+        document.getElementById('fltStatus').value = 'all';
+        document.getElementById('fltMake').value = 'all';
+        document.getElementById('fltSeverity').value = 'all';
+        document.getElementById('globalSearch').value = '';
+        state.filters = { period: 30, status: 'all', make: 'all', severity: 'all', search: '', slice: 'all', focusVehicleId: state.filters.focusVehicleId };
+        document.querySelectorAll('.slice-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.slice === 'all'));
+        renderDashboard();
+      });
+
+      document.getElementById('focusVehicle').addEventListener('change', (event) => {
+        const nextId = Number(event.target.value || 0);
+        state.filters.focusVehicleId = Number.isNaN(nextId) || nextId <= 0 ? null : nextId;
+        renderDashboard();
+      });
+
+      document.querySelectorAll('.slice-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.slice-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.filters.slice = btn.dataset.slice;
+          renderDashboard();
+        });
+      });
+    }
+
+    async function loadDashboard() {
+      const responses = await Promise.all([
+        apiFetch('/api/vehicles'),
+        apiFetch('/api/assignments'),
+        apiFetch('/api/employees'),
+        apiFetch('/api/services'),
+        apiFetch('/api/expenses'),
+        apiFetch('/api/alerts'),
+        apiFetch('/api/reports/tuv'),
+        apiFetch('/api/insurance')
+      ]);
+      const payloads = await Promise.all(responses.map((r) => readJson(r)));
+
+      const [vehiclesJson, assignmentsJson, employeesJson, servicesJson, expensesJson, alertsJson, tuvJson, insuranceJson] = payloads;
+
+      state.raw.vehicles = vehiclesJson.success
+        ? vehiclesJson.data.map((v) => ({
+          ...v,
+          license_plate: v.license_plate || v.licensePlate || '',
+          make: v.make || '',
+          model: v.model || '',
+          photo_url: v.photo_url || v.photoUrl || '',
+          owner_company: v.owner_company || v.ownerCompany || '',
+          status: v.status || '',
+          mileage: v.mileage || 0,
+        }))
+        : [];
+      state.raw.assignments = assignmentsJson.success ? assignmentsJson.data : [];
+      state.raw.employees = employeesJson.success ? employeesJson.data : [];
+      state.raw.services = servicesJson.success ? servicesJson.data : [];
+      state.raw.expenses = expensesJson.success ? expensesJson.data : [];
+      state.raw.alerts = alertsJson.success ? alertsJson.data : [];
+      state.raw.tuv = tuvJson.success ? tuvJson.data : [];
+      state.raw.insurance = insuranceJson.success ? insuranceJson.data : [];
+
+      const statuses = [...new Set(state.raw.vehicles.map((v) => normalizeStatus(v.status)).filter(Boolean))].sort();
+      const makes = [...new Set(state.raw.vehicles.map((v) => String(v.make || 'Unknown')).filter(Boolean))].sort();
+      fillSelect('fltStatus', statuses);
+      fillSelect('fltMake', makes);
+
+      bindUi();
+      renderDashboard();
+    }
+
+    loadDashboard().catch(() => {
+      document.getElementById('decisionList').innerHTML = '<div class="empty">Dashboard data unavailable. Verify backend service and refresh.</div>';
+      document.getElementById('alertsWrap').innerHTML = '<div class="empty">Alerts unavailable.</div>';
+      document.getElementById('recordsMeta').textContent = 'Could not load dashboard datasets.';
+    });
+  </script>
+</body>
+</html>
+

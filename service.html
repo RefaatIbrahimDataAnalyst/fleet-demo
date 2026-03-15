@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="site-top"><div class="container"><div>Home | Product Catalogue | Service Desk</div><div>Maintenance</div></div></div>
+  <header class="site-header"><div class="container"><div class="brand"><div class="brand-mark">VF</div><div><h1>Service and Maintenance</h1><p>Inspection timelines and workshop records</p></div></div><div class="search-wrap"><input id="svcSearch" placeholder="Search service records" /><button class="btn">Search</button></div></div></header>
+  <nav class="main-nav"><div class="container"><a href="dashboard.html">Dashboard</a><a href="fleet_manager.html">Vehicles</a><a href="employees.html">Employees</a><a href="service.html" class="active">Service</a><a href="expenses.html">Expenses</a><a href="reports.html">Reports</a><a href="enterprise_dashboard.html">Enterprise</a><a href="gps_tracking.html">GPS Tracking</a></div></nav>
+
+  <div class="container page-shell">
+    <aside class="sidebar">
+      <h3>TUV Alerts</h3>
+      <div id="alertBox"></div>
+      <h3>Service Center</h3>
+      <div class="role-write">
+        <div class="form-row full"><div><label>Name</label><input id="scName" /></div></div>
+        <div class="form-row full"><div><label>Address</label><input id="scAddress" /></div></div>
+        <div class="form-row full"><div><label>Contact</label><input id="scContact" /></div></div>
+        <div class="form-row full"><div><label>Phone</label><input id="scPhone" /></div></div>
+        <div class="form-row full"><div><label>Email</label><input id="scEmail" /></div></div>
+        <div class="form-row full"><div><label>Specializations</label><input id="scSpecs" /></div></div>
+        <div class="form-row full"><div><label>Center Image</label><input id="scPhoto" type="file" accept="image/*" /></div></div>
+        <div class="form-row full"><div><label>Image URL</label><input id="scPhotoUrl" /></div></div>
+        <div id="scPhotoPreview" class="note"></div>
+        <div class="actions"><button class="btn" id="scSaveBtn" onclick="saveServiceCenter()">Add Center</button><button class="btn" onclick="resetServiceCenterForm()">Cancel</button></div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="panel">
+        <div class="panel-head">Service Records</div>
+        <div class="panel-body">
+          <div class="form-row full" style="max-width:320px;"><div><label>Preferred Edit Mode</label><select id="svcEditMode"><option value="form">Form</option><option value="inline">Inline</option></select></div></div>
+          <div id="svcCards" class="catalog-grid"></div>
+          <div class="actions role-write"><button class="btn primary" onclick="toggleForm(true)">Add Service</button></div>
+          <div id="svcForm" style="display:none;">
+            <div class="form-row"><div><label>Vehicle</label><select id="fVehicle"></select></div><div><label>Service Type</label><input id="fType" placeholder="Oil Change" /></div></div>
+            <div class="form-row full"><div><label>Service Center</label><select id="fServiceCenter"></select></div></div>
+            <div class="form-row"><div><label>Date</label><input id="fDate" type="date" /></div><div><label>Status</label><select id="fStatus"><option>Completed</option><option>Pending</option><option>Scheduled</option></select></div></div>
+            <div class="form-row"><div><label>Mileage</label><input id="fKm" type="number" /></div><div><label>Cost</label><input id="fCost" type="number" step="0.01" /></div></div>
+            <div class="form-row"><div><label>Service Image</label><input id="fPhoto" type="file" accept="image/*" /></div><div><label>Photo URL</label><input id="fPhotoUrl" /></div></div>
+            <div id="svcPhotoPreview" class="note"></div>
+            <div class="actions role-write"><button class="btn primary" id="saveServiceBtn" onclick="saveService()">Save</button><button class="btn" onclick="resetServiceForm()">Cancel</button></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Photo</th><th>Vehicle</th><th>Type</th><th>Date</th><th>Mileage</th><th>Cost</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="svcRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">Service Center Records</div>
+        <div class="panel-body">
+          <div class="form-row full" style="max-width:320px;"><div><label>Preferred Edit Mode</label><select id="scEditMode"><option value="form">Form</option><option value="inline">Inline</option></select></div></div>
+          <div id="scCards" class="catalog-grid"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Photo</th><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Specializations</th><th>Actions</th></tr></thead>
+              <tbody id="scRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+    <footer class="footer">
+    <div class="container">
+      <div class="legal-links">
+        <a href="#">Copyright and Legal</a>
+        <span>|</span>
+        <a href="#">Accessibility</a>
+        <span>|</span>
+        <a href="#">Privacy</a>
+        <span>|</span>
+        <a href="#">Freedom of information</a>
+      </div>
+      <div class="legal-note">Alaa Ad-Din Telecommunication, Stuttgart, Germany. Copyright 2026.</div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    let svcRows = [];
+    let serviceCenterRows = [];
+    let editingServiceId = null;
+    let editingInlineServiceId = null;
+    let serviceRecordEditMode = localStorage.getItem('serviceRecordEditMode') || 'form';
+    let editingServiceCenterId = null;
+    let editingInlineServiceCenterId = null;
+    let serviceCenterEditMode = localStorage.getItem('serviceCenterEditMode') || 'form';
+    let uploadedServicePhotoDataUrl = '';
+    let uploadedServiceCenterPhotoDataUrl = '';
+
+    function toggleForm(show) {
+      document.getElementById('svcForm').style.display = show ? 'block' : 'none';
+    }
+
+    function focusFirstEditable(fieldIds) {
+      for (const id of fieldIds) {
+        const el = document.getElementById(id);
+        if (!el || el.disabled) continue;
+        el.focus();
+        if (typeof el.select === 'function' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+          el.select();
+        }
+        return;
+      }
+    }
+
+    function renderAlerts(rows) {
+      document.getElementById('alertBox').innerHTML = rows.slice(0, 5).map((r) => `<div class="alert"><strong>${r.license_plate}</strong><br>${r.tuv_status}</div>`).join('');
+    }
+
+    function renderServices(rows) {
+      const showWrite = canWriteRole();
+      const preferInline = serviceRecordEditMode === 'inline';
+      document.getElementById('svcCards').innerHTML = rows.map((s) => `<article class="catalog-card">
+        <h4>${s.license_plate}</h4>
+        ${s.photo_url ? `<div style="margin-bottom:8px;"><img src="${s.photo_url}" alt="service" class="circle-photo lg" /></div>` : ''}
+        <div class="meta">${s.service_type}</div>
+        <div class="meta">Status: ${s.status}</div>
+        <div class="meta">Date: ${s.service_date || '-'}</div>
+        ${showWrite ? `<div class="actions-inline" style="margin-top:8px;"><button class="icon-btn" onclick="${preferInline ? `startInlineServiceEdit(${s.id})` : `editService(${s.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn danger" onclick="deleteService(${s.id})">Delete</button></div>` : ''}
+        <div class="price">${s.cost ? Number(s.cost).toLocaleString('de-DE') + ' EUR' : '-'}</div>
+      </article>`).join('');
+
+      document.getElementById('svcRows').innerHTML = rows.map((s) => `<tr>
+        <td>${s.photo_url ? `<img src="${s.photo_url}" alt="service" class="circle-photo md" />` : '-'}</td>
+        <td>${s.license_plate}</td>
+        <td>${editingInlineServiceId === s.id ? `<input id="inSvcType-${s.id}" value="${(s.service_type || '').replace(/"/g, '&quot;')}" />` : s.service_type}</td>
+        <td>${editingInlineServiceId === s.id ? `<input id="inSvcDate-${s.id}" type="date" value="${s.service_date || ''}" />` : (s.service_date || '-')}</td>
+        <td>${editingInlineServiceId === s.id ? `<input id="inSvcKm-${s.id}" type="number" value="${s.mileage_at_service || ''}" />` : (s.mileage_at_service ? Number(s.mileage_at_service).toLocaleString('de-DE') + ' km' : '-')}</td>
+        <td>${editingInlineServiceId === s.id ? `<input id="inSvcCost-${s.id}" type="number" step="0.01" value="${s.cost || ''}" />` : (s.cost ? Number(s.cost).toLocaleString('de-DE') + ' EUR' : '-')}</td>
+        <td>${editingInlineServiceId === s.id ? `<select id="inSvcStatus-${s.id}"><option ${s.status === 'Completed' ? 'selected' : ''}>Completed</option><option ${s.status === 'Pending' ? 'selected' : ''}>Pending</option><option ${s.status === 'Scheduled' ? 'selected' : ''}>Scheduled</option></select>` : s.status}</td>
+        <td>
+          ${showWrite ? (editingInlineServiceId === s.id
+            ? `<div class="actions-inline"><button class="icon-btn" onclick="saveInlineService(${s.id})">Save</button><button class="icon-btn subtle" onclick="cancelInlineServiceEdit()">Cancel</button><button class="icon-btn subtle" onclick="editService(${s.id})">Edit (Form)</button></div>`
+            : `<div class="actions-inline"><button class="icon-btn" onclick="${preferInline ? `startInlineServiceEdit(${s.id})` : `editService(${s.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn subtle" onclick="${preferInline ? `editService(${s.id})` : `startInlineServiceEdit(${s.id})`}">${preferInline ? 'Edit (Form)' : 'Edit (Inline)'}</button><button class="icon-btn danger" onclick="deleteService(${s.id})">Delete</button></div>`
+          ) : '-'}
+        </td>
+      </tr>`).join('');
+    }
+
+    function startInlineServiceEdit(id) {
+      editingInlineServiceId = id;
+      applySearch();
+    }
+
+    function cancelInlineServiceEdit() {
+      editingInlineServiceId = null;
+      applySearch();
+    }
+
+    async function saveInlineService(id) {
+      const current = svcRows.find((x) => x.id === id);
+      if (!current) return;
+      const payload = {
+        vehicleId: Number(current.vehicle_id),
+        serviceCenterId: Number(current.service_center_id || 0) || null,
+        serviceType: document.getElementById(`inSvcType-${id}`).value.trim() || 'Inspection',
+        serviceDate: document.getElementById(`inSvcDate-${id}`).value || null,
+        mileageAtService: Number(document.getElementById(`inSvcKm-${id}`).value || 0),
+        cost: Number(document.getElementById(`inSvcCost-${id}`).value || 0),
+        status: document.getElementById(`inSvcStatus-${id}`).value,
+        photoUrl: current.photo_url || null,
+      };
+      const res = await apiFetch(`/api/services/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save service');
+        return;
+      }
+      editingInlineServiceId = null;
+      await loadData();
+    }
+
+    function applySearch() {
+      const q = document.getElementById('svcSearch').value.toLowerCase();
+      const filtered = svcRows.filter((s) => `${s.license_plate} ${s.service_type} ${s.make} ${s.model}`.toLowerCase().includes(q));
+      renderServices(filtered);
+    }
+
+    async function loadVehiclesLookup() {
+      const res = await apiFetch('/api/lookups/vehicles');
+      const json = await readJson(res);
+      if (!res.ok || !json.success) return;
+      document.getElementById('fVehicle').innerHTML = json.data.map((v) => `<option value="${v.id}">${v.license_plate} - ${v.make} ${v.model}</option>`).join('');
+    }
+
+    async function loadServiceCentersLookup() {
+      const res = await apiFetch('/api/lookups/service-centers');
+      const json = await readJson(res);
+      if (!res.ok || !json.success) return;
+      serviceCenterRows = json.data;
+      document.getElementById('fServiceCenter').innerHTML = '<option value="">-</option>' +
+        json.data.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+      renderServiceCenters();
+    }
+
+    function renderServiceCenters() {
+      const showWrite = canWriteRole();
+      const preferInline = serviceCenterEditMode === 'inline';
+      document.getElementById('scCards').innerHTML = serviceCenterRows.map((c) => `<article class="catalog-card">
+        <h4>${c.name}</h4>
+        ${c.photo_url ? `<div style="margin-bottom:8px;"><img src="${c.photo_url}" alt="center" class="circle-photo lg" /></div>` : ''}
+        <div class="meta">Contact: ${c.contact_name || '-'}</div>
+        <div class="meta">Phone: ${c.phone || '-'}</div>
+        <div class="meta">Email: ${c.email || '-'}</div>
+        <div class="meta">${c.specializations || '-'}</div>
+        ${showWrite ? `<div class="actions-inline" style="margin-top:8px;"><button class="icon-btn" onclick="${preferInline ? `startInlineServiceCenterEdit(${c.id})` : `editServiceCenter(${c.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn danger" onclick="deleteServiceCenter(${c.id})">Delete</button></div>` : ''}
+      </article>`).join('');
+
+      document.getElementById('scRows').innerHTML = serviceCenterRows.map((c) => `<tr>
+        <td>${c.photo_url ? `<img src="${c.photo_url}" alt="center" class="circle-photo md" />` : '-'}</td>
+        <td>${editingInlineServiceCenterId === c.id ? `<input id="inScName-${c.id}" value="${(c.name || '').replace(/"/g, '&quot;')}" />` : c.name}</td>
+        <td>${editingInlineServiceCenterId === c.id ? `<input id="inScContact-${c.id}" value="${(c.contact_name || '').replace(/"/g, '&quot;')}" />` : (c.contact_name || '-')}</td>
+        <td>${editingInlineServiceCenterId === c.id ? `<input id="inScPhone-${c.id}" value="${(c.phone || '').replace(/"/g, '&quot;')}" />` : (c.phone || '-')}</td>
+        <td>${editingInlineServiceCenterId === c.id ? `<input id="inScEmail-${c.id}" value="${(c.email || '').replace(/"/g, '&quot;')}" />` : (c.email || '-')}</td>
+        <td>${editingInlineServiceCenterId === c.id ? `<input id="inScSpecs-${c.id}" value="${(c.specializations || '').replace(/"/g, '&quot;')}" />` : (c.specializations || '-')}</td>
+        <td>${showWrite ? (editingInlineServiceCenterId === c.id
+          ? `<div class="actions-inline"><button class="icon-btn" onclick="saveInlineServiceCenter(${c.id})">Save</button><button class="icon-btn subtle" onclick="cancelInlineServiceCenterEdit()">Cancel</button><button class="icon-btn subtle" onclick="editServiceCenter(${c.id})">Edit (Form)</button></div>`
+          : `<div class="actions-inline"><button class="icon-btn" onclick="${preferInline ? `startInlineServiceCenterEdit(${c.id})` : `editServiceCenter(${c.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn subtle" onclick="${preferInline ? `editServiceCenter(${c.id})` : `startInlineServiceCenterEdit(${c.id})`}">${preferInline ? 'Edit (Form)' : 'Edit (Inline)'}</button><button class="icon-btn danger" onclick="deleteServiceCenter(${c.id})">Delete</button></div>`
+        ) : '-'}</td>
+      </tr>`).join('');
+    }
+
+    function startInlineServiceCenterEdit(id) {
+      editingInlineServiceCenterId = id;
+      renderServiceCenters();
+    }
+
+    function cancelInlineServiceCenterEdit() {
+      editingInlineServiceCenterId = null;
+      renderServiceCenters();
+    }
+
+    async function saveInlineServiceCenter(id) {
+      const payload = {
+        name: document.getElementById(`inScName-${id}`).value.trim(),
+        contactName: document.getElementById(`inScContact-${id}`).value.trim(),
+        phone: document.getElementById(`inScPhone-${id}`).value.trim(),
+        email: document.getElementById(`inScEmail-${id}`).value.trim(),
+        specializations: document.getElementById(`inScSpecs-${id}`).value.trim(),
+      };
+      if (!payload.name) {
+        alert('Center name is required');
+        return;
+      }
+      const res = await apiFetch(`/api/service-centers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save service center');
+        return;
+      }
+      editingInlineServiceCenterId = null;
+      await loadServiceCentersLookup();
+    }
+
+    function resetServiceCenterForm() {
+      editingServiceCenterId = null;
+      ['scName','scAddress','scContact','scPhone','scEmail','scSpecs'].forEach((id) => {
+        document.getElementById(id).value = '';
+      });
+      uploadedServiceCenterPhotoDataUrl = '';
+      document.getElementById('scPhoto').value = '';
+      document.getElementById('scPhotoUrl').value = '';
+      document.getElementById('scPhotoPreview').innerHTML = '';
+      document.getElementById('scSaveBtn').textContent = 'Add Center';
+    }
+
+    function editServiceCenter(id) {
+      const c = serviceCenterRows.find((x) => x.id === id);
+      if (!c) return;
+      editingInlineServiceCenterId = null;
+      renderServiceCenters();
+      editingServiceCenterId = id;
+      document.getElementById('scName').value = c.name || '';
+      document.getElementById('scAddress').value = c.address || '';
+      document.getElementById('scContact').value = c.contact_name || '';
+      document.getElementById('scPhone').value = c.phone || '';
+      document.getElementById('scEmail').value = c.email || '';
+      document.getElementById('scSpecs').value = c.specializations || '';
+      document.getElementById('scPhotoUrl').value = c.photo_url || '';
+      uploadedServiceCenterPhotoDataUrl = '';
+      document.getElementById('scPhotoPreview').innerHTML = c.photo_url ? `<img src="${c.photo_url}" alt="center" class="circle-photo lg" />` : '';
+      document.getElementById('scSaveBtn').textContent = 'Update Center';
+      focusFirstEditable(['scName']);
+    }
+
+    async function deleteServiceCenter(id) {
+      if (!confirmDelete()) return;
+      const res = await apiFetch(`/api/service-centers/${id}`, { method: 'DELETE' });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to delete service center');
+        return;
+      }
+      if (editingServiceCenterId === id) {
+        resetServiceCenterForm();
+      }
+      await loadServiceCentersLookup();
+    }
+
+    async function saveServiceCenter() {
+      const payload = {
+        name: document.getElementById('scName').value.trim(),
+        address: document.getElementById('scAddress').value.trim(),
+        contactName: document.getElementById('scContact').value.trim(),
+        phone: document.getElementById('scPhone').value.trim(),
+        email: document.getElementById('scEmail').value.trim(),
+        specializations: document.getElementById('scSpecs').value.trim(),
+        photoUrl: uploadedServiceCenterPhotoDataUrl || document.getElementById('scPhotoUrl').value.trim() || null,
+      };
+      if (!payload.name) {
+        alert('Center name is required');
+        return;
+      }
+      const endpoint = editingServiceCenterId ? `/api/service-centers/${editingServiceCenterId}` : '/api/service-centers';
+      const method = editingServiceCenterId ? 'PUT' : 'POST';
+      const res = await apiFetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save service center');
+        return;
+      }
+      await loadServiceCentersLookup();
+      document.getElementById('fServiceCenter').value = String(json.data.id || editingServiceCenterId || '');
+      resetServiceCenterForm();
+    }
+
+    async function loadData() {
+      const [servicesRes, alertsRes] = await Promise.all([apiFetch('/api/services'), apiFetch('/api/reports/tuv')]);
+      const servicesJson = await readJson(servicesRes);
+      const alertsJson = await readJson(alertsRes);
+      if (servicesRes.ok && servicesJson.success) {
+        svcRows = servicesJson.data;
+        applySearch();
+      }
+      if (alertsRes.ok && alertsJson.success) {
+        renderAlerts(alertsJson.data.filter((x) => x.tuv_status !== 'Valid'));
+      }
+      await loadVehiclesLookup();
+    }
+
+    function resetServiceForm() {
+      editingServiceId = null;
+      document.getElementById('fType').value = '';
+      document.getElementById('fDate').value = '';
+      document.getElementById('fKm').value = '';
+      document.getElementById('fCost').value = '';
+      document.getElementById('fStatus').value = 'Completed';
+      document.getElementById('fPhoto').value = '';
+      document.getElementById('fPhotoUrl').value = '';
+      uploadedServicePhotoDataUrl = '';
+      document.getElementById('svcPhotoPreview').innerHTML = '';
+      document.getElementById('saveServiceBtn').textContent = 'Save';
+      toggleForm(false);
+    }
+
+    function editService(id) {
+      const s = svcRows.find((x) => x.id === id);
+      if (!s) return;
+      editingInlineServiceId = null;
+      editingServiceId = id;
+      document.getElementById('fVehicle').value = String(s.vehicle_id);
+      document.getElementById('fType').value = s.service_type || '';
+      document.getElementById('fDate').value = s.service_date || '';
+      document.getElementById('fKm').value = s.mileage_at_service || '';
+      document.getElementById('fCost').value = s.cost || '';
+      document.getElementById('fStatus').value = s.status || 'Completed';
+      document.getElementById('fPhotoUrl').value = s.photo_url || '';
+      uploadedServicePhotoDataUrl = '';
+      document.getElementById('svcPhotoPreview').innerHTML = s.photo_url ? `<img src="${s.photo_url}" alt="service" class="circle-photo lg" />` : '';
+      document.getElementById('saveServiceBtn').textContent = 'Update';
+      toggleForm(true);
+      setTimeout(() => focusFirstEditable(['fVehicle', 'fType']), 0);
+    }
+
+    async function deleteService(id) {
+      if (!confirmDelete()) return;
+      const res = await apiFetch(`/api/services/${id}`, { method: 'DELETE' });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to delete service');
+        return;
+      }
+      await loadData();
+    }
+
+    async function saveService() {
+      const payload = {
+        vehicleId: Number(document.getElementById('fVehicle').value),
+        serviceCenterId: Number(document.getElementById('fServiceCenter').value || 0) || null,
+        serviceType: document.getElementById('fType').value.trim() || 'Inspection',
+        serviceDate: document.getElementById('fDate').value || null,
+        mileageAtService: Number(document.getElementById('fKm').value || 0),
+        cost: Number(document.getElementById('fCost').value || 0),
+        status: document.getElementById('fStatus').value,
+        photoUrl: uploadedServicePhotoDataUrl || document.getElementById('fPhotoUrl').value.trim() || null,
+      };
+
+      const endpoint = editingServiceId ? `/api/services/${editingServiceId}` : '/api/services';
+      const method = editingServiceId ? 'PUT' : 'POST';
+      const res = await apiFetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save service');
+        return;
+      }
+      resetServiceForm();
+      await loadData();
+    }
+
+    document.getElementById('svcSearch').addEventListener('input', applySearch);
+    document.getElementById('fPhoto').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        uploadedServicePhotoDataUrl = '';
+        return;
+      }
+      try {
+        uploadedServicePhotoDataUrl = await processImageFile(file);
+        document.getElementById('svcPhotoPreview').innerHTML = `<img src="${uploadedServicePhotoDataUrl}" alt="service" class="circle-photo lg" />`;
+      } catch (_err) {
+        uploadedServicePhotoDataUrl = '';
+        alert('Unable to process service image.');
+      }
+    });
+    document.getElementById('fPhotoUrl').addEventListener('input', (e) => {
+      if (!uploadedServicePhotoDataUrl) {
+        const v = e.target.value.trim();
+        document.getElementById('svcPhotoPreview').innerHTML = v ? `<img src="${v}" alt="service" class="circle-photo lg" />` : '';
+      }
+    });
+    document.getElementById('svcEditMode').value = serviceRecordEditMode;
+    document.getElementById('svcEditMode').addEventListener('change', (e) => {
+      serviceRecordEditMode = e.target.value;
+      localStorage.setItem('serviceRecordEditMode', serviceRecordEditMode);
+      editingInlineServiceId = null;
+      applySearch();
+    });
+    document.getElementById('scPhoto').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        uploadedServiceCenterPhotoDataUrl = '';
+        return;
+      }
+      try {
+        uploadedServiceCenterPhotoDataUrl = await processImageFile(file);
+        document.getElementById('scPhotoPreview').innerHTML = `<img src="${uploadedServiceCenterPhotoDataUrl}" alt="center" class="circle-photo lg" />`;
+      } catch (_err) {
+        uploadedServiceCenterPhotoDataUrl = '';
+        alert('Unable to process service center image.');
+      }
+    });
+    document.getElementById('scPhotoUrl').addEventListener('input', (e) => {
+      if (!uploadedServiceCenterPhotoDataUrl) {
+        const v = e.target.value.trim();
+        document.getElementById('scPhotoPreview').innerHTML = v ? `<img src="${v}" alt="center" class="circle-photo lg" />` : '';
+      }
+    });
+    document.getElementById('scEditMode').value = serviceCenterEditMode;
+    document.getElementById('scEditMode').addEventListener('change', (e) => {
+      serviceCenterEditMode = e.target.value;
+      localStorage.setItem('serviceCenterEditMode', serviceCenterEditMode);
+      editingInlineServiceCenterId = null;
+      renderServiceCenters();
+    });
+
+    loadData().catch(() => {
+      document.getElementById('svcRows').innerHTML = '<tr><td colspan="8">Unable to load service data.</td></tr>';
+    });
+
+    loadServiceCentersLookup();
+
+    setInterval(() => {
+      if (!editingServiceId && !editingInlineServiceId && !editingServiceCenterId && !editingInlineServiceCenterId) {
+        Promise.all([loadData(), loadServiceCentersLookup()]).catch(() => {});
+      }
+    }, 15000);
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expenses</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="site-top"><div class="container"><div>Home | Finance | Help</div><div>Expense Management</div></div></div>
+  <header class="site-header"><div class="container"><div class="brand"><div class="brand-mark">VF</div><div><h1>Expense and Financial Tracking</h1><p>Costs, fines, and insurance analytics</p></div></div><div class="search-wrap"><input id="expSearch" placeholder="Search expenses" /><button class="btn">Search</button></div></div></header>
+  <nav class="main-nav"><div class="container"><a href="dashboard.html">Dashboard</a><a href="fleet_manager.html">Vehicles</a><a href="employees.html">Employees</a><a href="service.html">Service</a><a href="expenses.html" class="active">Expenses</a><a href="reports.html">Reports</a><a href="enterprise_dashboard.html">Enterprise</a><a href="gps_tracking.html">GPS Tracking</a></div></nav>
+
+  <div class="container page-shell">
+    <aside class="sidebar">
+      <h3>Expense Category Totals</h3>
+      <div id="catSummary"></div>
+
+      <h3>Insurance Form</h3>
+      <div class="role-write">
+        <div class="form-row full"><div><label>Vehicle</label><select id="insVehicle"></select></div></div>
+        <div class="form-row full"><div><label>Provider</label><input id="insProvider" /></div></div>
+        <div class="form-row full"><div><label>Policy Number</label><input id="insPolicy" /></div></div>
+        <div class="form-row full"><div><label>Coverage Type</label><input id="insCoverage" /></div></div>
+        <div class="form-row full"><div><label>Start Date</label><input id="insStart" type="date" /></div></div>
+        <div class="form-row full"><div><label>Expiry Date</label><input id="insExpiry" type="date" /></div></div>
+        <div class="form-row full"><div><label>Annual Premium</label><input id="insPremium" type="number" step="0.01" /></div></div>
+        <div class="form-row full"><div><label>Insurance Image</label><input id="insPhoto" type="file" accept="image/*" /></div></div>
+        <div class="form-row full"><div><label>Image URL</label><input id="insPhotoUrl" /></div></div>
+        <div id="insPhotoPreview" class="note"></div>
+        <div class="actions"><button class="btn primary" id="insSaveBtn" onclick="saveInsurance()">Save Insurance</button><button class="btn" onclick="resetInsuranceForm()">Cancel</button></div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="panel">
+        <div class="panel-head">Expense Records</div>
+        <div class="panel-body">
+          <div class="form-row full" style="max-width:320px;"><div><label>Preferred Edit Mode</label><select id="expEditMode"><option value="form">Form</option><option value="inline">Inline</option></select></div></div>
+          <div id="expCards" class="catalog-grid"></div>
+          <div class="actions"><button class="btn primary" onclick="toggleForm(true)">Add Expense</button></div>
+          <div id="expForm" style="display:none;">
+            <div class="form-row"><div><label>Date</label><input id="fDate" type="date" /></div><div><label>Category</label><select id="fCategory"><option>Service</option><option>Repair</option><option>Fuel</option><option>Insurance</option><option>Fine</option><option>Other</option></select></div></div>
+            <div class="form-row"><div><label>Vehicle</label><select id="fVehicle"></select></div><div><label>Amount</label><input id="fAmount" type="number" step="0.01" /></div></div>
+            <div class="form-row full"><div><label>Description</label><input id="fDesc" /></div></div>
+            <div class="actions"><button class="btn primary" id="saveExpenseBtn" onclick="saveExpense()">Save</button><button class="btn" onclick="resetExpenseForm()">Cancel</button></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Vehicle</th><th>Category</th><th>Description</th><th>Driver</th><th>Amount</th><th>Actions</th></tr></thead>
+              <tbody id="expRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">Insurance Policies</div>
+        <div class="panel-body">
+          <div class="form-row full" style="max-width:320px;"><div><label>Preferred Edit Mode</label><select id="insEditMode"><option value="form">Form</option><option value="inline">Inline</option></select></div></div>
+          <div id="insCards" class="catalog-grid"></div>
+        </div>
+        <div class="panel-body table-wrap">
+          <table>
+            <thead><tr><th>Photo</th><th>Vehicle</th><th>Provider</th><th>Policy</th><th>Expiry</th><th>Premium</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="insRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+    <footer class="footer">
+    <div class="container">
+      <div class="legal-links">
+        <a href="#">Copyright and Legal</a>
+        <span>|</span>
+        <a href="#">Accessibility</a>
+        <span>|</span>
+        <a href="#">Privacy</a>
+        <span>|</span>
+        <a href="#">Freedom of information</a>
+      </div>
+      <div class="legal-note">Alaa Ad-Din Telecommunication, Stuttgart, Germany. Copyright 2026.</div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    let expenseRows = [];
+    let editingExpenseId = null;
+    let editingInlineExpenseId = null;
+    let expenseEditMode = localStorage.getItem('expenseEditMode') || 'form';
+    let insuranceRows = [];
+    let editingInsuranceId = null;
+    let editingInlineInsuranceId = null;
+    let insuranceEditMode = localStorage.getItem('insuranceEditMode') || 'form';
+    let uploadedInsurancePhotoDataUrl = '';
+
+    function toggleForm(show) {
+      document.getElementById('expForm').style.display = show ? 'block' : 'none';
+    }
+
+    function focusFirstEditable(fieldIds) {
+      for (const id of fieldIds) {
+        const el = document.getElementById(id);
+        if (!el || el.disabled) continue;
+        el.focus();
+        if (typeof el.select === 'function' && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+          el.select();
+        }
+        return;
+      }
+    }
+
+    function renderSummary(rows) {
+      document.getElementById('catSummary').innerHTML = rows.map((r) => `<div class="success"><strong>${r.category}</strong><br>${Number(r.total_amount || 0).toLocaleString('de-DE')} EUR</div>`).join('');
+    }
+
+    function render(rows) {
+      const showWrite = canWriteRole();
+      const preferInline = expenseEditMode === 'inline';
+      document.getElementById('expCards').innerHTML = rows.map((e) => `<article class="catalog-card">
+        <h4>${e.license_plate}</h4>
+        <div class="meta">${e.category}</div>
+        <div class="meta">${e.expense_date}</div>
+        <div class="meta">${e.description || '-'}</div>
+        ${showWrite ? `<div class="actions-inline" style="margin-top:8px;"><button class="icon-btn" onclick="${preferInline ? `startInlineExpenseEdit(${e.id})` : `editExpense(${e.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn danger" onclick="deleteExpense(${e.id})">Delete</button></div>` : ''}
+        <div class="price">${Number(e.amount || 0).toLocaleString('de-DE')} EUR</div>
+      </article>`).join('');
+
+      document.getElementById('expRows').innerHTML = rows.map((e) => `<tr>
+        <td>${editingInlineExpenseId === e.id ? `<input id="inExpDate-${e.id}" type="date" value="${e.expense_date || ''}" />` : e.expense_date}</td>
+        <td>${e.license_plate}</td>
+        <td>${editingInlineExpenseId === e.id ? `<select id="inExpCategory-${e.id}"><option ${e.category === 'Service' ? 'selected' : ''}>Service</option><option ${e.category === 'Repair' ? 'selected' : ''}>Repair</option><option ${e.category === 'Fuel' ? 'selected' : ''}>Fuel</option><option ${e.category === 'Insurance' ? 'selected' : ''}>Insurance</option><option ${e.category === 'Fine' ? 'selected' : ''}>Fine</option><option ${e.category === 'Other' ? 'selected' : ''}>Other</option></select>` : e.category}</td>
+        <td>${editingInlineExpenseId === e.id ? `<input id="inExpDesc-${e.id}" value="${(e.description || '').replace(/"/g, '&quot;')}" />` : (e.description || '-')}</td>
+        <td>${e.employee_name || '-'}</td>
+        <td>${editingInlineExpenseId === e.id ? `<input id="inExpAmount-${e.id}" type="number" step="0.01" value="${e.amount || 0}" />` : (Number(e.amount || 0).toLocaleString('de-DE') + ' EUR')}</td>
+        <td>
+          ${showWrite ? (editingInlineExpenseId === e.id
+            ? `<div class="actions-inline"><button class="icon-btn" onclick="saveInlineExpense(${e.id})">Save</button><button class="icon-btn subtle" onclick="cancelInlineExpenseEdit()">Cancel</button><button class="icon-btn subtle" onclick="editExpense(${e.id})">Edit (Form)</button></div>`
+            : `<div class="actions-inline"><button class="icon-btn" onclick="${preferInline ? `startInlineExpenseEdit(${e.id})` : `editExpense(${e.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn subtle" onclick="${preferInline ? `editExpense(${e.id})` : `startInlineExpenseEdit(${e.id})`}">${preferInline ? 'Edit (Form)' : 'Edit (Inline)'}</button><button class="icon-btn danger" onclick="deleteExpense(${e.id})">Delete</button></div>`
+          ) : '-'}
+        </td>
+      </tr>`).join('');
+    }
+
+    function startInlineExpenseEdit(id) {
+      editingInlineExpenseId = id;
+      applySearch();
+    }
+
+    function cancelInlineExpenseEdit() {
+      editingInlineExpenseId = null;
+      applySearch();
+    }
+
+    async function saveInlineExpense(id) {
+      const current = expenseRows.find((x) => x.id === id);
+      if (!current) return;
+      const payload = {
+        expenseDate: document.getElementById(`inExpDate-${id}`).value,
+        category: document.getElementById(`inExpCategory-${id}`).value,
+        vehicleId: Number(current.vehicle_id),
+        amount: Number(document.getElementById(`inExpAmount-${id}`).value || 0),
+        description: document.getElementById(`inExpDesc-${id}`).value.trim(),
+      };
+      const res = await apiFetch(`/api/expenses/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save expense');
+        return;
+      }
+      editingInlineExpenseId = null;
+      await loadData();
+    }
+
+    function applySearch() {
+      const q = document.getElementById('expSearch').value.toLowerCase();
+      const filtered = expenseRows.filter((e) => `${e.license_plate} ${e.category} ${e.description || ''}`.toLowerCase().includes(q));
+      render(filtered);
+    }
+
+    async function loadVehicleLookup() {
+      const res = await apiFetch('/api/lookups/vehicles');
+      const json = await readJson(res);
+      if (!res.ok || !json.success) return;
+      const options = json.data.map((v) => `<option value="${v.id}">${v.license_plate} - ${v.make} ${v.model}</option>`).join('');
+      document.getElementById('fVehicle').innerHTML = options;
+      document.getElementById('insVehicle').innerHTML = options;
+    }
+
+    function renderInsurance(rows) {
+      const showWrite = canWriteRole();
+      const preferInline = insuranceEditMode === 'inline';
+      document.getElementById('insCards').innerHTML = rows.map((r) => `<article class="catalog-card">
+        <h4>${r.license_plate}</h4>
+        ${r.photo_url ? `<div style="margin-bottom:8px;"><img src="${r.photo_url}" alt="insurance" class="circle-photo lg" /></div>` : ''}
+        <div class="meta">${r.provider}</div>
+        <div class="meta">Policy: ${r.policy_number}</div>
+        <div class="meta">Expiry: ${r.expiry_date}</div>
+        ${showWrite ? `<div class="actions-inline" style="margin-top:8px;"><button class="icon-btn" onclick="${preferInline ? `startInlineInsuranceEdit(${r.id})` : `editInsurance(${r.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn danger" onclick="deleteInsurance(${r.id})">Delete</button></div>` : ''}
+        <div class="price">${Number(r.annual_premium || 0).toLocaleString('de-DE')} EUR</div>
+      </article>`).join('');
+
+      document.getElementById('insRows').innerHTML = rows.map((r) => `<tr>
+        <td>${r.photo_url ? `<img src="${r.photo_url}" alt="insurance" class="circle-photo md" />` : '-'}</td>
+        <td>${r.license_plate}</td>
+        <td>${editingInlineInsuranceId === r.id ? `<input id="inInsProvider-${r.id}" value="${(r.provider || '').replace(/"/g, '&quot;')}" />` : r.provider}</td>
+        <td>${editingInlineInsuranceId === r.id ? `<input id="inInsPolicy-${r.id}" value="${(r.policy_number || '').replace(/"/g, '&quot;')}" />` : r.policy_number}</td>
+        <td>${editingInlineInsuranceId === r.id ? `<input id="inInsExpiry-${r.id}" type="date" value="${r.expiry_date || ''}" />` : r.expiry_date}</td>
+        <td>${editingInlineInsuranceId === r.id ? `<input id="inInsPremium-${r.id}" type="number" step="0.01" value="${r.annual_premium || ''}" />` : (Number(r.annual_premium || 0).toLocaleString('de-DE') + ' EUR')}</td>
+        <td>${r.status}</td>
+        <td>
+          ${showWrite ? (editingInlineInsuranceId === r.id
+            ? `<div class="actions-inline"><button class="icon-btn" onclick="saveInlineInsurance(${r.id})">Save</button><button class="icon-btn subtle" onclick="cancelInlineInsuranceEdit()">Cancel</button><button class="icon-btn subtle" onclick="editInsurance(${r.id})">Edit (Form)</button></div>`
+            : `<div class="actions-inline"><button class="icon-btn" onclick="${preferInline ? `startInlineInsuranceEdit(${r.id})` : `editInsurance(${r.id})`}">${preferInline ? 'Edit (Inline)' : 'Edit (Form)'}</button><button class="icon-btn subtle" onclick="${preferInline ? `editInsurance(${r.id})` : `startInlineInsuranceEdit(${r.id})`}">${preferInline ? 'Edit (Form)' : 'Edit (Inline)'}</button><button class="icon-btn danger" onclick="deleteInsurance(${r.id})">Delete</button></div>`
+          ) : '-'}
+        </td>
+      </tr>`).join('');
+    }
+
+    function startInlineInsuranceEdit(id) {
+      editingInlineInsuranceId = id;
+      renderInsurance(insuranceRows);
+    }
+
+    function cancelInlineInsuranceEdit() {
+      editingInlineInsuranceId = null;
+      renderInsurance(insuranceRows);
+    }
+
+    async function saveInlineInsurance(id) {
+      const current = insuranceRows.find((x) => x.id === id);
+      if (!current) return;
+      const payload = {
+        vehicleId: Number(current.vehicle_id),
+        provider: document.getElementById(`inInsProvider-${id}`).value.trim(),
+        policyNumber: document.getElementById(`inInsPolicy-${id}`).value.trim(),
+        coverageType: current.coverage_type || '',
+        startDate: current.start_date || null,
+        expiryDate: document.getElementById(`inInsExpiry-${id}`).value || null,
+        annualPremium: Number(document.getElementById(`inInsPremium-${id}`).value || 0),
+        photoUrl: current.photo_url || null,
+      };
+      const res = await apiFetch(`/api/insurance/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save insurance');
+        return;
+      }
+      editingInlineInsuranceId = null;
+      await loadData();
+    }
+
+    async function loadData() {
+      const [expRes, catRes, insRes] = await Promise.all([apiFetch('/api/expenses'), apiFetch('/api/reports/expenses/category'), apiFetch('/api/insurance')]);
+      const expJson = await readJson(expRes);
+      const catJson = await readJson(catRes);
+      const insJson = await readJson(insRes);
+      if (expRes.ok && expJson.success) {
+        expenseRows = expJson.data;
+        applySearch();
+      }
+      if (catRes.ok && catJson.success) {
+        renderSummary(catJson.data);
+      }
+      if (insRes.ok && insJson.success) {
+        insuranceRows = insJson.data;
+        renderInsurance(insuranceRows);
+      }
+      await loadVehicleLookup();
+    }
+
+    function resetInsuranceForm() {
+      editingInsuranceId = null;
+      document.getElementById('insProvider').value = '';
+      document.getElementById('insPolicy').value = '';
+      document.getElementById('insCoverage').value = '';
+      document.getElementById('insStart').value = '';
+      document.getElementById('insExpiry').value = '';
+      document.getElementById('insPremium').value = '';
+      document.getElementById('insPhoto').value = '';
+      document.getElementById('insPhotoUrl').value = '';
+      uploadedInsurancePhotoDataUrl = '';
+      document.getElementById('insPhotoPreview').innerHTML = '';
+      document.getElementById('insSaveBtn').textContent = 'Save Insurance';
+    }
+
+    function editInsurance(id) {
+      const r = insuranceRows.find((x) => x.id === id);
+      if (!r) return;
+      editingInlineInsuranceId = null;
+      editingInsuranceId = id;
+      document.getElementById('insVehicle').value = String(r.vehicle_id);
+      document.getElementById('insProvider').value = r.provider || '';
+      document.getElementById('insPolicy').value = r.policy_number || '';
+      document.getElementById('insCoverage').value = r.coverage_type || '';
+      document.getElementById('insStart').value = r.start_date || '';
+      document.getElementById('insExpiry').value = r.expiry_date || '';
+      document.getElementById('insPremium').value = r.annual_premium || '';
+      document.getElementById('insPhotoUrl').value = r.photo_url || '';
+      uploadedInsurancePhotoDataUrl = '';
+      document.getElementById('insPhotoPreview').innerHTML = r.photo_url ? `<img src="${r.photo_url}" alt="insurance" class="circle-photo lg" />` : '';
+      document.getElementById('insSaveBtn').textContent = 'Update Insurance';
+      focusFirstEditable(['insVehicle', 'insProvider']);
+    }
+
+    async function saveInsurance() {
+      const payload = {
+        vehicleId: Number(document.getElementById('insVehicle').value),
+        provider: document.getElementById('insProvider').value.trim(),
+        policyNumber: document.getElementById('insPolicy').value.trim(),
+        coverageType: document.getElementById('insCoverage').value.trim(),
+        startDate: document.getElementById('insStart').value || null,
+        expiryDate: document.getElementById('insExpiry').value || null,
+        annualPremium: Number(document.getElementById('insPremium').value || 0),
+        photoUrl: uploadedInsurancePhotoDataUrl || document.getElementById('insPhotoUrl').value.trim() || null,
+      };
+
+      const endpoint = editingInsuranceId ? `/api/insurance/${editingInsuranceId}` : '/api/insurance';
+      const method = editingInsuranceId ? 'PUT' : 'POST';
+      const res = await apiFetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save insurance');
+        return;
+      }
+      resetInsuranceForm();
+      await loadData();
+    }
+
+    async function deleteInsurance(id) {
+      if (!confirmDelete()) return;
+      const res = await apiFetch(`/api/insurance/${id}`, { method: 'DELETE' });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to delete insurance');
+        return;
+      }
+      await loadData();
+    }
+
+    function resetExpenseForm() {
+      editingExpenseId = null;
+      document.getElementById('fDate').value = '';
+      document.getElementById('fCategory').value = 'Service';
+      document.getElementById('fAmount').value = '';
+      document.getElementById('fDesc').value = '';
+      document.getElementById('saveExpenseBtn').textContent = 'Save';
+      toggleForm(false);
+    }
+
+    function editExpense(id) {
+      const e = expenseRows.find((x) => x.id === id);
+      if (!e) return;
+      editingInlineExpenseId = null;
+      editingExpenseId = id;
+      document.getElementById('fDate').value = e.expense_date || '';
+      document.getElementById('fCategory').value = e.category || 'Service';
+      document.getElementById('fVehicle').value = String(e.vehicle_id);
+      document.getElementById('fAmount').value = e.amount || '';
+      document.getElementById('fDesc').value = e.description || '';
+      document.getElementById('saveExpenseBtn').textContent = 'Update';
+      toggleForm(true);
+      setTimeout(() => focusFirstEditable(['fDate']), 0);
+    }
+
+    async function deleteExpense(id) {
+      if (!confirmDelete()) return;
+      const res = await apiFetch(`/api/expenses/${id}`, { method: 'DELETE' });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to delete expense');
+        return;
+      }
+      await loadData();
+    }
+
+    async function saveExpense() {
+      const payload = {
+        expenseDate: document.getElementById('fDate').value,
+        category: document.getElementById('fCategory').value,
+        vehicleId: Number(document.getElementById('fVehicle').value),
+        amount: Number(document.getElementById('fAmount').value || 0),
+        description: document.getElementById('fDesc').value.trim(),
+      };
+
+      const endpoint = editingExpenseId ? `/api/expenses/${editingExpenseId}` : '/api/expenses';
+      const method = editingExpenseId ? 'PUT' : 'POST';
+      const res = await apiFetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await readJson(res);
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to save expense');
+        return;
+      }
+      resetExpenseForm();
+      await loadData();
+    }
+
+    document.getElementById('expSearch').addEventListener('input', applySearch);
+    document.getElementById('insPhoto').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        uploadedInsurancePhotoDataUrl = '';
+        return;
+      }
+      try {
+        uploadedInsurancePhotoDataUrl = await processImageFile(file);
+        document.getElementById('insPhotoPreview').innerHTML = `<img src="${uploadedInsurancePhotoDataUrl}" alt="insurance" class="circle-photo lg" />`;
+      } catch (_err) {
+        uploadedInsurancePhotoDataUrl = '';
+        alert('Unable to process insurance image.');
+      }
+    });
+    document.getElementById('insPhotoUrl').addEventListener('input', (e) => {
+      if (!uploadedInsurancePhotoDataUrl) {
+        const v = e.target.value.trim();
+        document.getElementById('insPhotoPreview').innerHTML = v ? `<img src="${v}" alt="insurance" class="circle-photo lg" />` : '';
+      }
+    });
+    document.getElementById('expEditMode').value = expenseEditMode;
+    document.getElementById('expEditMode').addEventListener('change', (e) => {
+      expenseEditMode = e.target.value;
+      localStorage.setItem('expenseEditMode', expenseEditMode);
+      editingInlineExpenseId = null;
+      applySearch();
+    });
+    document.getElementById('insEditMode').value = insuranceEditMode;
+    document.getElementById('insEditMode').addEventListener('change', (e) => {
+      insuranceEditMode = e.target.value;
+      localStorage.setItem('insuranceEditMode', insuranceEditMode);
+      editingInlineInsuranceId = null;
+      renderInsurance(insuranceRows);
+    });
+
+    loadData().catch(() => {
+      document.getElementById('expRows').innerHTML = '<tr><td colspan="7">Unable to load expenses.</td></tr>';
+    });
+
+    setInterval(() => {
+      if (!editingExpenseId && !editingInlineExpenseId && !editingInsuranceId && !editingInlineInsuranceId) {
+        loadData().catch(() => {});
+      }
+    }, 15000);
+  </script>
+</body>
+</html>
+

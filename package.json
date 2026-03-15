@@ -1,0 +1,13 @@
+{
+  "name": "vehicle-fleet-vercel-deploy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Vercel deployment package for Vehicle Fleet project",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "morgan": "^1.10.0"
+  }
+}
