@@ -5,30 +5,33 @@
 <title>KI-Telefonassistent Demo</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#00463c;color:#fff;font:17px/1.5 "Inter Tight",Inter,system-ui,sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:460px;padding:32px 20px 40px;display:flex;flex-direction:column;gap:20px}
-h1{font-size:32px;line-height:1.08;margin:0}
-p{margin:0}
-#go{font-family:inherit;font-size:22px;font-weight:700;border:0;border-radius:999px;min-height:76px;background:#e6f5c8;color:#00463c;cursor:pointer;width:100%}
-#go.end{background:#ff6f59;color:#1d0a06}
-#go:focus-visible{outline:4px solid #fff;outline-offset:3px}
-#state{font-size:21px;font-weight:700;min-height:62px}
-#state small{display:block;font-size:16px;font-weight:400}
-.meter{height:22px;border-radius:11px;background:#00302a;overflow:hidden}
-#bar{height:100%;width:0;background:#e6f5c8}
-#label{font-size:15px;margin-bottom:6px}
-#log{display:flex;flex-direction:column;gap:8px}
-#log div{padding:10px 14px;border-radius:14px;max-width:88%;background:#0a5f52;overflow-wrap:anywhere}
-#log .me{align-self:flex-end;background:#e6f5c8;color:#00302a}
-#err{background:#ff6f59;color:#1d0a06;padding:14px;border-radius:14px;font-size:16px}
-footer{font-size:14px;color:#cfe3dc}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#fff;color:#111;font:17px/1.45 Inter,system-ui,-apple-system,Roboto,sans-serif}
+main{max-width:480px;min-height:100vh;min-height:100dvh;margin:auto;padding:28px 20px 24px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+h1{font-size:20px;line-height:1.25;margin:0;font-weight:600}
+h1 small{display:block;font-size:15px;font-weight:400;color:#5c5c5c;margin-top:4px}
+#stage{position:relative;width:min(74vw,300px);aspect-ratio:1;margin:18px 0 10px;display:grid;place-items:center}
+#halo,#orb{position:absolute;inset:0;border-radius:50%}
+#halo{background:#f1f1f1;transform:scale(calc(1 + var(--v,0)*.22));transition:transform .09s linear}
+#orb{inset:11%;background:radial-gradient(circle at 32% 26%,#fff 0,#ffd9b0 20%,#ff8f6b 46%,#c2477f 74%,#5a2a86 100%);filter:saturate(.25) brightness(1.12);transform:scale(calc(1 + var(--v,0)*.1));transition:transform .09s linear,filter .5s}
+.on #orb{filter:none;animation:turn 9s linear infinite}
+@keyframes turn{to{rotate:360deg}}
+#state{font-size:21px;font-weight:600;min-height:56px}
+#state small{display:block;font-size:16px;font-weight:400;color:#5c5c5c}
+#go{border:0;border-radius:999px;background:#111;color:#fff;font:inherit;font-size:18px;font-weight:600;min-height:58px;padding:0 34px;cursor:pointer}
+#go.end{background:#d92d20}
+#go:focus-visible{outline:3px solid #5a2a86;outline-offset:3px}
+#err{background:#fdecea;color:#7a1610;padding:14px 16px;border-radius:16px;font-size:16px;text-align:left}
+#log{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:16px}
+#log div{padding:9px 14px;border-radius:18px;max-width:86%;background:#f4f4f4;overflow-wrap:anywhere;align-self:flex-start}
+#log .me{align-self:flex-end;background:#111;color:#fff}
+footer{margin-top:auto;padding-top:14px;font-size:13px;line-height:1.45;color:#5c5c5c}
 [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.on #orb{animation:none}#halo,#orb{transition:none}}
 </style></head><body><main>
-<h1>Mit dem KI-Assistenten sprechen</h1>
-<p>Demo für die „Werkstatt Muster“, einen erfundenen Betrieb. Deutsch oder English, einfach sprechen.</p>
-<button id="go" type="button">Gespräch starten</button>
+<h1>KI-Assistent der Werkstatt Muster<small>Demo mit einem erfundenen Betrieb / Demo with a made-up business</small></h1>
+<div id="stage" aria-hidden="true"><div id="halo"></div><div id="orb"></div></div>
 <div id="state" role="status">Bereit<small>Tippen, dann „Hallo“ sagen. / Tap, then say “hello”.</small></div>
-<div><div id="label">Ihr Mikrofon / Your microphone</div><div class="meter"><div id="bar"></div></div></div>
+<button id="go" type="button">Anrufen</button>
 <div id="err" role="alert" hidden></div>
 <div id="log"></div>
 <footer>Sie sprechen mit einer KI, nicht mit einem Menschen. Mit dem Start stimmen Sie zu, dass ElevenLabs Ihr Gespräch verarbeitet, auch in den USA, und den Text bis zu 30 Tage speichert. Der Ton wird nicht gespeichert. Bitte keine echten persönlichen Daten nennen.<br><br>You are talking to an AI. By starting, you agree that ElevenLabs processes your conversation, also in the USA, and stores the text for up to 30 days. No audio is saved. Please don't share real personal details.</footer>
@@ -479,8 +482,8 @@ let phase='idle',mic=null,ctx=null,call=null,raf=0,timer=0,run=0;
 
 const say=(de,en)=>{$('state').textContent=de;const s=document.createElement('small');s.textContent=en;$('state').append(s)};
 const fail=t=>{$('err').textContent=t;$('err').hidden=false};
-const bar=v=>$('bar').style.width=Math.min(100,Math.round(v*100))+'%';
-const button=(t,end)=>{$('go').textContent=t;$('go').classList.toggle('end',!!end)};
+const bar=v=>$('stage').style.setProperty('--v',Math.min(1,v).toFixed(2));
+const button=(t,end)=>{$('go').textContent=t;$('go').classList.toggle('end',!!end);document.body.classList.toggle('on',!!end)};
 const line=(who,text)=>{const d=document.createElement('div');if(who==='user')d.className='me';d.textContent=text.replace(/<\/?[A-Za-z]+>/g,'');$('log').append(d);d.scrollIntoView({block:'nearest'})};
 const dropMic=()=>{cancelAnimationFrame(raf);mic?.getTracks().forEach(t=>t.stop());mic=null;ctx?.close().catch(()=>{});ctx=null;bar(0)};
 
@@ -494,7 +497,7 @@ function reason(e){
 }
 
 function reset(de='Beendet',en='Ended. Tap to start again.'){
-  phase='idle';run++;clearTimeout(timer);dropMic();call=null;button('Gespräch starten');say(de,en);
+  phase='idle';run++;clearTimeout(timer);dropMic();call=null;button('Anrufen');say(de,en);
 }
 
 async function start(){
@@ -509,7 +512,7 @@ async function start(){
     mic=s;ctx=new AudioContext();await ctx.resume();
     const an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(s).connect(an);
     const buf=new Float32Array(an.fftSize);
-    say('Sagen Sie „Hallo“','Say “hello”. The bar below must move.');
+    say('Sagen Sie „Hallo“','Say “hello”. The circle must move.');
     let loud=0;const t0=performance.now();
     await new Promise((ok,no)=>{
       const tick=()=>{
@@ -536,7 +539,7 @@ async function start(){
     call=c;phase='call';button('Auflegen',true);say('Assistent spricht','The assistant is speaking.');
     let peak=0;
     timer=setTimeout(()=>{const p=Math.round(peak*100);fail(p<4?'Das Mikrofon war während des Gesprächs stumm, Gespräch beendet. / The microphone went silent during the call. [call-silent '+p+']':'40 Sekunden nichts verstanden, Gespräch beendet. / Sound was sent but nothing was understood. [not-heard '+p+']');stop()},SILENT_MS);
-    const meter=()=>{if(phase!=='call')return;const v=c.getInputVolume();peak=Math.max(peak,v);bar(v*2.5);raf=requestAnimationFrame(meter)};meter();
+    const meter=()=>{if(phase!=='call')return;const v=c.getInputVolume();peak=Math.max(peak,v);bar(Math.max(v,c.getOutputVolume())*2.5);raf=requestAnimationFrame(meter)};meter();
   }catch(e){
     if(me!==run||e?.name==='AbortError')return;
     fail(reason(e));reset('Nicht verbunden','Not connected.');
