@@ -521,19 +521,22 @@ async function start(){
         if(performance.now()-t0>12000&&$('err').hidden)fail('Es kommt kein Ton an. Ist das Mikrofon stummgeschaltet oder ein Bluetooth-Gerät verbunden? / No sound is arriving. Is the microphone muted, or is a Bluetooth device connected? [silent]');
         raf=requestAnimationFrame(tick)};
       tick()});
-    $('err').hidden=true;dropMic();
+    $('err').hidden=true;cancelAnimationFrame(raf);
+    const live=mic,real=navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia=async()=>live.clone();   // keep the microphone that was just tested
     phase='connect';say('Mikrofon funktioniert. Verbinde …','Microphone works. Connecting…');
-    const c=await EL.Conversation.startSession({
+    let c;try{c=await EL.Conversation.startSession({
       agentId:AGENT,connectionType:'websocket',
       onMessage:m=>{const who=m.source||m.role;if(who==='user')clearTimeout(timer);line(who==='user'?'user':'ai',m.message)},
       onModeChange:m=>{if(phase==='call')m.mode==='speaking'?say('Assistent spricht','The assistant is speaking.'):say('Jetzt sprechen','Your turn, just talk.')},
       onError:m=>{if(me===run)fail(reason(new Error(String(m))))},
       onDisconnect:d=>{if(me===run){if(d?.reason==='error')fail(reason(new Error(d.message||'disconnected')));reset()}}
-    });
+    })}finally{delete navigator.mediaDevices.getUserMedia;if(navigator.mediaDevices.getUserMedia!==real)navigator.mediaDevices.getUserMedia=real}
     if(me!==run){c.endSession();return}
     call=c;phase='call';button('Auflegen',true);say('Assistent spricht','The assistant is speaking.');
-    timer=setTimeout(()=>{fail('40 Sekunden nichts verstanden, Gespräch beendet. / Nothing understood for 40 seconds, call ended. [not-heard]');stop()},SILENT_MS);
-    const meter=()=>{if(phase!=='call')return;bar(c.getInputVolume()*2.5);raf=requestAnimationFrame(meter)};meter();
+    let peak=0;
+    timer=setTimeout(()=>{const p=Math.round(peak*100);fail(p<4?'Das Mikrofon war während des Gesprächs stumm, Gespräch beendet. / The microphone went silent during the call. [call-silent '+p+']':'40 Sekunden nichts verstanden, Gespräch beendet. / Sound was sent but nothing was understood. [not-heard '+p+']');stop()},SILENT_MS);
+    const meter=()=>{if(phase!=='call')return;const v=c.getInputVolume();peak=Math.max(peak,v);bar(v*2.5);raf=requestAnimationFrame(meter)};meter();
   }catch(e){
     if(me!==run||e?.name==='AbortError')return;
     fail(reason(e));reset('Nicht verbunden','Not connected.');
